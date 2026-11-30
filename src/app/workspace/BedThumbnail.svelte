@@ -7,6 +7,10 @@
   import { editor } from '../state/editor.svelte';
   import { currentBed } from '../state/work-area';
   import { RING_BELOW, bedThumbnail, shapeBox, svgPoints } from '../lib/bed-thumbnail';
+  import { preferences } from '../state/preferences.svelte';
+  import { sizeText } from '../lib/units';
+
+  const system = $derived(preferences.value.units);
 
   let { image }: { image: ImageObject } = $props();
 
@@ -20,7 +24,14 @@
     const box = shapeBox(thumb.current.points);
     return box.size < RING_BELOW ? box : null;
   });
-  const size = (v: number) => (Number.isInteger(v) ? v : v.toFixed(1));
+  const bedSize = $derived(
+    sizeText(
+      bed.width,
+      bed.height,
+      system,
+      Number.isInteger(bed.width) && Number.isInteger(bed.height) ? 0 : 1,
+    ),
+  );
 </script>
 
 {#if thumb}
@@ -30,7 +41,7 @@
       width={thumb.width + 4}
       height={thumb.height + 4}
       role="img"
-      aria-label="Where {image.name} sits on the {size(bed.width)} × {size(bed.height)} mm bed"
+      aria-label="Where {image.name} sits on the {bedSize} bed"
     >
       <rect class="bed" x="0" y="0" width={thumb.width} height={thumb.height} rx="2" />
       {#each thumb.shapes as shape (shape.id)}
@@ -50,7 +61,7 @@
       {/if}
       <circle class="origin" cx={thumb.origin.x} cy={thumb.origin.y} r="2.5" />
     </svg>
-    <figcaption>On the bed · {size(bed.width)} × {size(bed.height)} mm</figcaption>
+    <figcaption>On the bed · {bedSize}</figcaption>
   </figure>
 {/if}
 

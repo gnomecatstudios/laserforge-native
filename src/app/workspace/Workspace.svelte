@@ -28,6 +28,10 @@
   import { fitToBed, type Area } from 'libopenlaser/project';
   import { workArea } from 'libopenlaser/project';
   import { toast } from '$lib/ui/toasts.svelte';
+  import { preferences } from '../state/preferences.svelte';
+  import { sizeText } from '../lib/units';
+
+  const system = $derived(preferences.value.units);
 
   // The design keeps reading the right way up when the machine's home corner changes (switching
   // machines, editing the profile). A project without a recorded corner is taken as laid out for
@@ -113,7 +117,7 @@
               <span class="gcode-name">{editor.gcode.name}</span>
               <span class="mono muted small">
                 {count(editor.gcode.lines.length)} lines{#if bounds}
-                  · {Math.round(bounds.maxX - bounds.minX)} × {Math.round(bounds.maxY - bounds.minY)} mm{/if}
+                  · {sizeText(bounds.maxX - bounds.minX, bounds.maxY - bounds.minY, system, 0)}{/if}
               </span>
             </div>
             <button

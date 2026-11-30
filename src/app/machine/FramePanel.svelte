@@ -3,6 +3,7 @@
   import Repeat from '@lucide/svelte/icons/repeat';
   import CircleStop from '@lucide/svelte/icons/circle-stop';
   import NumberField from '$lib/ui/NumberField.svelte';
+  import SpeedField from '../lib/SpeedField.svelte';
   import { confirm } from '$lib/ui/confirm.svelte';
   import { MAX_FRAME_POWER_PERCENT } from 'libopenlaser/project';
   import { machine } from '../state/machine.svelte';
@@ -71,10 +72,9 @@
       onchange={(v, live) => void setPower(v, live)}
       testid="frame-power"
     />
-    <NumberField
+    <SpeedField
       label="Speed"
       hint="How fast the head traces the job's outline"
-      unit="mm/min"
       step={100}
       min={100}
       max={60000}

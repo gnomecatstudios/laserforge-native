@@ -5,6 +5,7 @@ import { HANDLE_SIZE, type Handle } from './handles';
 import { drawDashedRect, type Palette } from './scene-render';
 import { bedRectToScreen, bedToScreen, type BedFrame, type View } from './viewport';
 import { normalizeRect } from './handles';
+import { lengthNumber, lengthUnit, sizeText, type UnitSystem } from '../lib/units';
 
 export function drawSelection(
   ctx: CanvasRenderingContext2D,
@@ -56,12 +57,13 @@ export function drawShapeGhost(
   ctx.stroke();
 }
 
-/** "84.20 mm · Δx 80.00 · Δy 26.30 · 18.2°" */
-export function measureLabel(from: Vec2, to: Vec2): string {
+/** "84.20 mm · Δx 80.00 · Δy 26.30 · 18.2°", or the same in inches. */
+export function measureLabel(from: Vec2, to: Vec2, system: UnitSystem = 'metric'): string {
   const dx = to.x - from.x;
   const dy = to.y - from.y;
   const angle = (Math.atan2(dy, dx) * 180) / Math.PI;
-  return `${Math.hypot(dx, dy).toFixed(2)} mm · Δx ${dx.toFixed(2)} · Δy ${dy.toFixed(2)} · ${angle.toFixed(1)}°`;
+  const n = (mm: number) => lengthNumber(mm, system, 2);
+  return `${n(Math.hypot(dx, dy))} ${lengthUnit(system)} · Δx ${n(dx)} · Δy ${n(dy)} · ${angle.toFixed(1)}°`;
 }
 
 export function drawMeasure(
@@ -71,6 +73,7 @@ export function drawMeasure(
   from: Vec2,
   to: Vec2,
   palette: Palette,
+  system: UnitSystem = 'metric',
 ): void {
   const a = bedToScreen(view, bed, from);
   const b = bedToScreen(view, bed, to);
@@ -86,7 +89,7 @@ export function drawMeasure(
     ctx.arc(p.x, p.y, 3, 0, Math.PI * 2);
     ctx.fill();
   }
-  const label = measureLabel(from, to);
+  const label = measureLabel(from, to, system);
   ctx.font = '500 11px "Geist Mono", ui-monospace, monospace';
   const w = ctx.measureText(label).width + 12;
   const x = (a.x + b.x) / 2 + 10;
@@ -99,9 +102,9 @@ export function drawMeasure(
   ctx.fillText(label, x + 6, y);
 }
 
-/** "120.0 × 45.5 mm": one decimal, which is finer than a diode laser's kerf. */
-export function sizeLabel(width: number, height: number): string {
-  return `${width.toFixed(1)} × ${height.toFixed(1)} mm`;
+/** "120.0 × 45.5 mm": one decimal, which is finer than a diode laser's kerf. Imperial: "4.724 × 1.793 in". */
+export function sizeLabel(width: number, height: number, system: UnitSystem = 'metric'): string {
+  return sizeText(width, height, system);
 }
 
 /** Size of the selection, in a pill centred under its box. */
@@ -111,8 +114,9 @@ export function drawSizeLabel(
   width: number,
   height: number,
   palette: Palette,
+  system: UnitSystem = 'metric',
 ): void {
-  const label = sizeLabel(width, height);
+  const label = sizeLabel(width, height, system);
   ctx.font = '500 11px "Geist Mono", ui-monospace, monospace';
   const w = ctx.measureText(label).width + 14;
   const h = 20;

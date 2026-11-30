@@ -2,6 +2,9 @@ import type { ErrorPolicy } from 'libopenlaser/machine';
 
 export type ThemePreference = 'system' | 'dark' | 'light';
 
+/** How lengths and speeds read on screen. Projects, profiles and G-code always stay in millimetres. */
+export type UnitSystem = 'metric' | 'imperial';
+
 /** What Frame traces: the rectangle around the design, or its convex outline (a rubber band). */
 export type FrameShape = 'box' | 'outline';
 
@@ -20,6 +23,10 @@ export const DEFAULT_BITMAP_VIEW: BitmapViewColors = {
 
 export interface Preferences {
   theme: ThemePreference;
+  /** Metric shows mm and mm/min (or mm/s); imperial shows inches and in/min (or in/s). */
+  units: UnitSystem;
+  /** Play a short chime when a job starts, finishes, stops or fails. */
+  jobSounds: boolean;
   /** Status poll interval while idle, ms. */
   statusPollMs: number;
   errorPolicy: ErrorPolicy;
@@ -39,6 +46,8 @@ export interface Preferences {
 export function defaultPreferences(): Preferences {
   return {
     theme: 'system',
+    units: 'metric',
+    jobSounds: true,
     statusPollMs: 200,
     errorPolicy: 'stop',
     quietConsole: true,
@@ -60,6 +69,8 @@ export function normalizePreferences(stored: unknown): Preferences {
     statusPollMs: Math.min(1000, Math.max(50, Number(s.statusPollMs) || defaults.statusPollMs)),
     bitmapView: normalizeBitmapView(s.bitmapView),
     frameShape: s.frameShape === 'outline' ? 'outline' : 'box',
+    units: s.units === 'imperial' ? 'imperial' : 'metric',
+    jobSounds: typeof s.jobSounds === 'boolean' ? s.jobSounds : defaults.jobSounds,
     debug: { ...defaults.debug, ...(s.debug ?? {}) },
   };
 }

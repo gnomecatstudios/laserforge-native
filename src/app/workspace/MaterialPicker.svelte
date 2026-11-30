@@ -21,8 +21,11 @@
   import { editor } from '../state/editor.svelte';
   import { profiles } from '../state/profiles.svelte';
   import { withMode } from '../lib/layers';
-  import { speedLabel } from '../lib/units';
+  import { speedLabel, speedUnitLabel } from '../lib/units';
   import { laserSources, layerSource } from 'libopenlaser/project';
+  import { preferences } from '../state/preferences.svelte';
+
+  const system = $derived(preferences.value.units);
 
   const RESOLUTION_ORDER = ['1K', '1.3K', '2K', '4K'];
 
@@ -132,7 +135,7 @@
     [
       p.brand ?? '',
       layer.mode === 'image' ? '' : MODE[p.mode],
-      `${speedLabel(p.speed, unit)}${unit === 'depth' ? '' : ` ${unit}`}`,
+      `${speedLabel(p.speed, unit, system)}${unit === 'depth' ? '' : ` ${speedUnitLabel(unit, system)}`}`,
       `${p.power}%`,
       `×${p.passes}`,
     ]

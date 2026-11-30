@@ -3,6 +3,7 @@
   import Plus from '@lucide/svelte/icons/plus';
   import Trash2 from '@lucide/svelte/icons/trash-2';
   import NumberField from '$lib/ui/NumberField.svelte';
+  import LengthField from '../lib/LengthField.svelte';
   import Toggle from '$lib/ui/Toggle.svelte';
   import { confirm } from '$lib/ui/confirm.svelte';
   import { toast } from '$lib/ui/toasts.svelte';
@@ -21,6 +22,10 @@
     type PricingInputs,
   } from '../lib/pricing';
   import { extrasTotal, type PricingJob } from '../lib/pricing-data';
+  import { preferences } from '../state/preferences.svelte';
+  import { lengthNumber, lengthUnit } from '../lib/units';
+
+  const system = $derived(preferences.value.units);
 
   /** More pieces than this draw as one block in the layout preview. */
   const MAX_DRAWN = 1500;
@@ -88,8 +93,9 @@
   let name = $derived(product?.name ?? '');
   const edited = $derived(!!product && JSON.stringify(product.job) !== JSON.stringify(job));
 
+  /** A length in the display unit, without the unit: "300" or "11.811". */
   function mm(value: number): string {
-    return String(Math.round(value * 10) / 10);
+    return system === 'imperial' ? lengthNumber(value, system) : String(Math.round(value * 10) / 10);
   }
 
   function minutes(value: number): string {
@@ -299,9 +305,8 @@
           />
         </label>
         <div class="grid three">
-          <NumberField
+          <LengthField
             label="Bed width"
-            unit="mm"
             value={machine.bedWidth}
             min={1}
             max={10000}
@@ -310,9 +315,8 @@
             onchange={(v) => pricing.updateMachine({ bedWidth: v })}
             testid="pricing-bed-width"
           />
-          <NumberField
+          <LengthField
             label="Bed height"
-            unit="mm"
             value={machine.bedHeight}
             min={1}
             max={10000}
@@ -350,9 +354,8 @@
           />
         </label>
         <div class="grid">
-          <NumberField
+          <LengthField
             label="Width"
-            unit="mm"
             value={job.sheet.width}
             min={0.1}
             max={10000}
@@ -360,9 +363,8 @@
             onchange={(v) => setSheet({ width: v })}
             testid="pricing-sheet-width"
           />
-          <NumberField
+          <LengthField
             label="Height"
-            unit="mm"
             value={job.sheet.height}
             min={0.1}
             max={10000}
@@ -370,9 +372,8 @@
             onchange={(v) => setSheet({ height: v })}
             testid="pricing-sheet-height"
           />
-          <NumberField
+          <LengthField
             label="Thickness"
-            unit="mm"
             value={job.sheet.thickness}
             min={0}
             max={1000}
@@ -404,9 +405,8 @@
           testid="pricing-from-design"
         />
         <div class="grid three">
-          <NumberField
+          <LengthField
             label="Width"
-            unit="mm"
             value={round(piece.width, 1)}
             min={0.1}
             max={10000}
@@ -416,9 +416,8 @@
             onchange={(v) => setPiece({ width: v })}
             testid="pricing-piece-width"
           />
-          <NumberField
+          <LengthField
             label="Height"
-            unit="mm"
             value={round(piece.height, 1)}
             min={0.1}
             max={10000}
@@ -428,9 +427,8 @@
             onchange={(v) => setPiece({ height: v })}
             testid="pricing-piece-height"
           />
-          <NumberField
+          <LengthField
             label="Spacing"
-            unit="mm"
             value={job.piece.spacing}
             min={0}
             max={1000}
@@ -500,7 +498,8 @@
             >
             <span class="muted mono"
               >Bed {mm(bed.width)} × {mm(bed.height)} · sheet {mm(job.sheet.width)} × {mm(job.sheet.height)} · piece
-              {mm(piece.width)} × {mm(piece.height)} mm</span
+              {mm(piece.width)} × {mm(piece.height)}
+              {lengthUnit(system)}</span
             >
             {#if overhangs}<span class="muted">Only the part of the sheet on the bed is used.</span>{/if}
           </figcaption>

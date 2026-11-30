@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onDestroy } from 'svelte';
   import NumberField from '$lib/ui/NumberField.svelte';
+  import LengthField from '../lib/LengthField.svelte';
   import { addObjects, makeId, setObjectTransforms, cloneGroupMetadata } from 'libopenlaser/project';
   import { editor } from '../state/editor.svelte';
   import { textOutlines } from '../state/text.svelte';
@@ -197,8 +198,8 @@
         {#if array === 'grid'}
           <NumberField label="Rows" value={rows} min={1} max={1000} onchange={(v) => (rows = v)} />
           <NumberField label="Columns" value={columns} min={1} max={1000} onchange={(v) => (columns = v)} />
-          <NumberField label="X gap" unit="mm" value={gapX} decimals={2} onchange={(v) => (gapX = v)} />
-          <NumberField label="Y gap" unit="mm" value={gapY} decimals={2} onchange={(v) => (gapY = v)} />
+          <LengthField label="X gap" value={gapX} decimals={2} onchange={(v) => (gapX = v)} />
+          <LengthField label="Y gap" value={gapY} decimals={2} onchange={(v) => (gapY = v)} />
         {:else}
           <NumberField label="Count" value={count} min={2} max={1000} onchange={(v) => (count = v)} />
           <NumberField
@@ -210,8 +211,8 @@
             decimals={1}
             onchange={(v) => (sweep = v)}
           />
-          <NumberField label="Centre X" unit="mm" value={cx} decimals={2} onchange={(v) => (cx = v)} />
-          <NumberField label="Centre Y" unit="mm" value={cy} decimals={2} onchange={(v) => (cy = v)} />
+          <LengthField label="Centre X" value={cx} decimals={2} onchange={(v) => (cx = v)} />
+          <LengthField label="Centre Y" value={cy} decimals={2} onchange={(v) => (cy = v)} />
         {/if}
       </div>
       {#if array === 'circle'}

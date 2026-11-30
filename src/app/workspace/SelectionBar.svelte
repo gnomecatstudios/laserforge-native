@@ -2,6 +2,7 @@
   import Link from '@lucide/svelte/icons/link';
   import Unlink from '@lucide/svelte/icons/unlink';
   import NumberField from '$lib/ui/NumberField.svelte';
+  import LengthField from '../lib/LengthField.svelte';
   import { transformObjects } from 'libopenlaser/project';
   import type { Mat2D } from 'libopenlaser/geometry';
   import {
@@ -33,8 +34,9 @@
 <div class="bar mono" data-testid="selection-bar">
   <AnchorPicker value={editor.anchor} onchange={(a) => (editor.anchor = a)} />
   <div class="fields" class:off={!has}>
-    <NumberField
+    <LengthField
       compact
+      showUnit={false}
       label="X"
       decimals={3}
       step={0.1}
@@ -43,8 +45,9 @@
       testid="sel-x"
       onchange={(v, live) => bounds && apply(moveAnchorTo(bounds, editor.anchor, { x: v }), live, 'x')}
     />
-    <NumberField
+    <LengthField
       compact
+      showUnit={false}
       label="Y"
       decimals={3}
       step={0.1}
@@ -53,8 +56,9 @@
       testid="sel-y"
       onchange={(v, live) => bounds && apply(moveAnchorTo(bounds, editor.anchor, { y: v }), live, 'y')}
     />
-    <NumberField
+    <LengthField
       compact
+      showUnit={false}
       label="W"
       decimals={3}
       step={0.1}
@@ -75,8 +79,9 @@
     >
       {#if editor.keepAspect}<Link size={14} />{:else}<Unlink size={14} />{/if}
     </button>
-    <NumberField
+    <LengthField
       compact
+      showUnit={false}
       label="H"
       decimals={3}
       step={0.1}

@@ -8,6 +8,10 @@
   import { previewSvg } from '../lib/vector-preview';
   import { editor } from '../state/editor.svelte';
   import { ui } from '../state/ui.svelte';
+  import { preferences } from '../state/preferences.svelte';
+  import { sizeText } from '../lib/units';
+
+  const system = $derived(preferences.value.units);
 
   /** SVG and DXF share this dialog: size, scale (ppi for SVG, units for DXF), colors → layers. */
   const pending = $derived(ui.vectorImport);
@@ -69,7 +73,7 @@
     <div class="layout">
       <div class="preview"><img src={previewUrl} alt="Preview of {pending.fileName}" /></div>
       <div class="side">
-        <div class="size mono">{result.width.toFixed(1)} × {result.height.toFixed(1)} mm</div>
+        <div class="size mono">{sizeText(result.width, result.height, system)}</div>
         {#if pending.format === 'svg'}
           <NumberField
             label="Pixels per inch"

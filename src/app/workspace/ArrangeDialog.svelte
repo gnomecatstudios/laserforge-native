@@ -2,6 +2,7 @@
   import { onDestroy } from 'svelte';
   import Dialog from '$lib/ui/Dialog.svelte';
   import NumberField from '$lib/ui/NumberField.svelte';
+  import LengthField from '../lib/LengthField.svelte';
   import { setObjectTransforms } from 'libopenlaser/project';
   import type { Project } from 'libopenlaser/project';
   import { arrangement } from '../state/arrange.svelte';
@@ -140,33 +141,29 @@
       </select></label
     >
     <div class="fields">
-      <NumberField
+      <LengthField
         label="Material width"
-        unit="mm"
         min={1}
         max={bed.width}
         value={settings.width}
         onchange={(v) => (settings.width = v)}
       />
-      <NumberField
+      <LengthField
         label="Material height"
-        unit="mm"
         min={1}
         max={bed.height}
         value={settings.height}
         onchange={(v) => (settings.height = v)}
       />
-      <NumberField
+      <LengthField
         label="Minimum spacing"
-        unit="mm"
         min={0}
         decimals={2}
         value={settings.gap}
         onchange={(v) => (settings.gap = v)}
       />
-      <NumberField
+      <LengthField
         label="Edge margin"
-        unit="mm"
         min={0}
         decimals={2}
         value={settings.margin}
@@ -187,9 +184,8 @@
         />
       {/if}
       {#if settings.mode === 'circle'}
-        <NumberField
+        <LengthField
           label="Circle radius"
-          unit="mm"
           min={0}
           value={settings.radius}
           onchange={(v) => (settings.radius = v)}

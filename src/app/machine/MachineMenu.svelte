@@ -5,6 +5,10 @@
   import { profiles } from '../state/profiles.svelte';
   import { ui } from '../state/ui.svelte';
   import { currentBed } from '../state/work-area';
+  import { preferences } from '../state/preferences.svelte';
+  import { sizeText } from '../lib/units';
+
+  const system = $derived(preferences.value.units);
 
   /**
    * Opens the Machine panel, docked at the left of the workspace so the bed stays in view and
@@ -21,14 +25,14 @@
   aria-expanded={ui.machineOpen}
   aria-controls="machine-dock"
   data-state={ui.machineOpen ? 'open' : 'closed'}
-  title="{profiles.active.name} · {Math.round(area.width)} × {Math.round(area.height)} mm"
+  title="{profiles.active.name} · {sizeText(area.width, area.height, system, 0)}"
   onclick={() => (ui.machineOpen = !ui.machineOpen)}
   data-testid="machine-menu"
 >
   <Cpu size={16} />
   <span class="label">
     <span class="name">{profiles.active.name}</span>
-    <span class="mono dims">{Math.round(area.width)} × {Math.round(area.height)} mm</span>
+    <span class="mono dims">{sizeText(area.width, area.height, system, 0)}</span>
   </span>
   {#if adapter.badge}<adapter.badge />{/if}
   <ChevronDown size={15} class="chev" />

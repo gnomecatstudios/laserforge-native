@@ -10,6 +10,10 @@
   import { connectedSession, machineKind } from '../machines/registry';
   import { profiles } from '../state/profiles.svelte';
   import { ui } from '../state/ui.svelte';
+  import { preferences } from '../state/preferences.svelte';
+  import { sizeText } from '../lib/units';
+
+  const system = $derived(preferences.value.units);
 
   let open = $state(false);
   const active = $derived(profiles.active);
@@ -28,7 +32,7 @@
     toast.success(`Machine set to ${name}`);
   }
   const details = $derived(
-    [`${active.bedWidth} × ${active.bedHeight} mm`, machineKind(active)].filter(Boolean).join(' · '),
+    [sizeText(active.bedWidth, active.bedHeight, system, 0), machineKind(active)].filter(Boolean).join(' · '),
   );
 </script>
 

@@ -14,6 +14,10 @@
   import { connectedSession } from '../machines/registry';
   import { profiles } from '../state/profiles.svelte';
   import HazardArt, { type Hazard } from './safety/HazardArt.svelte';
+  import { preferences } from '../state/preferences.svelte';
+  import { sizeText } from '../lib/units';
+
+  const system = $derived(preferences.value.units);
 
   const BASE_HAZARDS: Array<{ id: Hazard; title: string; text: string }> = [
     {
@@ -100,7 +104,7 @@
 
         <ul class="facts mono" aria-label="Job">
           {#if s.width !== null && s.height !== null}
-            <li><Ruler size={14} />{s.width.toFixed(1)} × {s.height.toFixed(1)} mm</li>
+            <li><Ruler size={14} />{sizeText(s.width, s.height, system)}</li>
           {/if}
           {#if s.estimatedSeconds !== null}<li><Timer size={14} />~{duration(s.estimatedSeconds)}</li>{/if}
           <li class:hot={s.maxPower >= 80}><Zap size={14} />{s.maxPower}% max</li>

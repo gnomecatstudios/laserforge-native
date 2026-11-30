@@ -1,7 +1,7 @@
 <script lang="ts">
   import { Popover } from 'bits-ui';
   import SquircleDashed from '@lucide/svelte/icons/squircle-dashed';
-  import NumberField from '$lib/ui/NumberField.svelte';
+  import LengthField from '../lib/LengthField.svelte';
   import Toggle from '$lib/ui/Toggle.svelte';
   import { contourPaths } from 'libopenlaser/project';
   import { addOutline } from '../edit-actions';
@@ -48,17 +48,17 @@
         <h3>Outline</h3>
         <span class="muted">{count} {count === 1 ? 'object' : 'objects'}</span>
       </div>
-      <NumberField
+      <LengthField
         label="Offset"
         hint="Gap between the objects and the outline. Negative draws it inside"
-        unit="mm"
         decimals={2}
         step={0.5}
         min={-50}
         max={100}
         value={ui.outline.offset}
         presets={[0, 1, 2, 3, 5, 10]}
-        presetLabel={(v) => `${v} mm`}
+        imperialPresets={[0, 0.05, 0.1, 0.125, 0.25, 0.5]}
+        presetLabel={(v, unit) => `${v} ${unit}`}
         onchange={(v) => (ui.outline = { ...ui.outline, offset: v })}
         testid="outline-offset"
       />

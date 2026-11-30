@@ -5,6 +5,7 @@
   import Minus from '@lucide/svelte/icons/minus';
   import Plus from '@lucide/svelte/icons/plus';
   import Maximize from '@lucide/svelte/icons/maximize';
+  import ScanSearch from '@lucide/svelte/icons/scan-search';
   import { IDENTITY, apply, multiply, rotationAbout, translation } from 'libopenlaser/geometry';
   import type { Mat2D, Rect, Vec2 } from 'libopenlaser/geometry';
   import { setObjectTransforms, transformObjects } from 'libopenlaser/project';
@@ -56,6 +57,12 @@
   import CanvasContextMenu from './CanvasContextMenu.svelte';
   import BedWarning from './BedWarning.svelte';
   import ErrorBoundary from '$lib/ui/ErrorBoundary.svelte';
+  import { zoomToSelection } from '../actions';
+  import { preferences } from '../state/preferences.svelte';
+  import { fromLength, lengthNumber, lengthUnit } from '../lib/units';
+
+  const system = $derived(preferences.value.units);
+  const unitName = $derived(system === 'imperial' ? 'inches' : 'millimeters');
 
   let host: HTMLDivElement;
   let el: HTMLCanvasElement;
@@ -112,14 +119,17 @@
   );
   const canResize = $derived(selection.length > 0 && selection.every((o) => !o.locked));
 
+  /** The size pill's text for a length in mm, in the display unit. */
+  const sizeText = (mm: number) => lengthNumber(mm, system, 3);
+
   function editSize(event: Event, axis: 'width' | 'height') {
     const input = event.currentTarget as HTMLInputElement;
-    const value = Number(input.value);
+    const value = fromLength(Number(input.value), system);
     const bounds = selectionBounds;
     if (!bounds || !canResize) return;
     const old = axis === 'width' ? bounds.maxX - bounds.minX : bounds.maxY - bounds.minY;
     if (!Number.isFinite(value) || value < 0.01 || old <= 0) {
-      input.value = old.toFixed(3);
+      input.value = sizeText(old);
       return;
     }
     if (Math.abs(value - old) < 1e-9) return;
@@ -132,7 +142,7 @@
     event.stopPropagation();
     const input = event.currentTarget as HTMLInputElement;
     if (event.key === 'Escape') {
-      input.value = current.toFixed(3);
+      input.value = sizeText(current);
       input.blur();
     } else if (event.key === 'Enter') {
       event.preventDefault();
@@ -173,6 +183,7 @@
       bed,
       drag,
       guides,
+      system,
     ];
     void [preview.result, preview.scrub, machine.headPosition, machine.jobOffset, hoverHandle, highlighted];
     invalidate();
@@ -266,11 +277,12 @@
       ctx.stroke(screenPath({ paths: canvas.outlinePreview, transform: IDENTITY }, canvas.view, bed));
       ctx.restore();
     }
-    if (canvas.measure) drawMeasure(ctx, canvas.view, bed, canvas.measure.from, canvas.measure.to, palette);
+    if (canvas.measure)
+      drawMeasure(ctx, canvas.view, bed, canvas.measure.from, canvas.measure.to, palette, system);
 
     const head = machine.headPosition;
     if (head && preview.scrub === null) drawLaserHead(ctx, bedToScreen(canvas.view, bed, head), palette);
-    drawRulers(ctx, canvas.view, bed, palette, { width, height });
+    drawRulers(ctx, canvas.view, bed, palette, { width, height }, system);
   }
 
   // ---------------------------------------------------------------- input
@@ -740,16 +752,16 @@
     <div
       class="size-pill"
       role="group"
-      aria-label="Selection dimensions in millimeters"
+      aria-label="Selection dimensions in {unitName}"
       style:left={`${Math.max(90, Math.min(canvas.size.width - 90, (sizeBox.minX + sizeBox.maxX) / 2))}px`}
       style:top={`${Math.max(0, Math.min(canvas.size.height - 26, sizeBox.maxY + 8))}px`}
     >
       <input
-        aria-label="Selection width in millimeters"
+        aria-label="Selection width in {unitName}"
         data-testid="canvas-size-width"
         type="text"
         inputmode="decimal"
-        value={(selectionBounds.maxX - selectionBounds.minX).toFixed(3)}
+        value={sizeText(selectionBounds.maxX - selectionBounds.minX)}
         disabled={!canResize || selectionBounds.maxX === selectionBounds.minX}
         onfocus={(e) => e.currentTarget.select()}
         onchange={(e) => editSize(e, 'width')}
@@ -757,17 +769,17 @@
       />
       <span>×</span>
       <input
-        aria-label="Selection height in millimeters"
+        aria-label="Selection height in {unitName}"
         data-testid="canvas-size-height"
         type="text"
         inputmode="decimal"
-        value={(selectionBounds.maxY - selectionBounds.minY).toFixed(3)}
+        value={sizeText(selectionBounds.maxY - selectionBounds.minY)}
         disabled={!canResize || selectionBounds.maxY === selectionBounds.minY}
         onfocus={(e) => e.currentTarget.select()}
         onchange={(e) => editSize(e, 'height')}
         onkeydown={(e) => sizeKey(e, selectionBounds!.maxY - selectionBounds!.minY)}
       />
-      <span>mm</span>
+      <span>{lengthUnit(system)}</span>
     </div>
   {/if}
 
@@ -789,6 +801,14 @@
     >
     <button type="button" class="btn ghost small" onclick={() => canvas.fit(bed)}
       ><Maximize size={14} />Fit bed</button
+    >
+    <button
+      type="button"
+      class="btn ghost small"
+      disabled={!selectionBounds}
+      data-tip={selectionBounds ? 'Zoom to the selected items · Shift+2' : 'Select something to zoom to it'}
+      data-testid="zoom-to-item"
+      onclick={zoomToSelection}><ScanSearch size={14} />Zoom to item</button
     >
   </div>
 </div>

@@ -3,6 +3,10 @@
   import { canvas } from '../state/canvas.svelte';
   import { machine } from '../state/machine.svelte';
   import { pwa } from '../pwa.svelte';
+  import { preferences } from '../state/preferences.svelte';
+  import { lengthNumber, lengthUnit } from '../lib/units';
+
+  const system = $derived(preferences.value.units);
 
   const objects = $derived(editor.project?.objects.length ?? 0);
   const laserMode = $derived(machine.state.settings[32]);
@@ -17,7 +21,10 @@
     >
   {/if}
   {#if canvas.cursor}
-    <span class="mono">Cursor {canvas.cursor.x.toFixed(1)}, {canvas.cursor.y.toFixed(1)} mm</span>
+    <span class="mono"
+      >Cursor {lengthNumber(canvas.cursor.x, system)}, {lengthNumber(canvas.cursor.y, system)}
+      {lengthUnit(system)}</span
+    >
   {/if}
   <span class="spacer"></span>
   {#if machine.connected}

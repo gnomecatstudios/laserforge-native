@@ -2,6 +2,7 @@
   import Plus from '@lucide/svelte/icons/plus';
   import Trash2 from '@lucide/svelte/icons/trash-2';
   import NumberField from '$lib/ui/NumberField.svelte';
+  import LengthField from '../lib/LengthField.svelte';
   import Toggle from '$lib/ui/Toggle.svelte';
   import { makeId } from 'libopenlaser/project';
   import type {
@@ -177,22 +178,20 @@
         >
       </div>
       <div class="row">
-        <NumberField
+        <LengthField
           label="W"
           hint="Work area width with this accessory fitted"
-          unit="mm"
           compact
           min={1}
           max={3000}
           value={accessory.bedWidth}
           onchange={(v) => setAccessory(accessory.id, { bedWidth: v })}
         />
-        <NumberField
+        <LengthField
           label={accessory.kind === 'rotary' ? 'Max around' : 'H'}
           hint={accessory.kind === 'rotary'
             ? 'The most surface the rotary turns through'
             : 'Work area height with this accessory fitted'}
-          unit="mm"
           compact
           min={1}
           max={5000}
@@ -260,10 +259,9 @@
               onchange={(v) => setRotary(accessory, { unitsPerRotation: v })}
             />
             {#if r.type === 'roller'}
-              <NumberField
+              <LengthField
                 label="Roller"
                 hint="Diameter of the roller the object rests on"
-                unit="mm"
                 compact
                 min={0.1}
                 max={1000}

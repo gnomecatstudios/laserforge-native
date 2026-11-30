@@ -12,7 +12,10 @@
   import AnchorPicker from '../workspace/AnchorPicker.svelte';
   import MachineSwitcher from './MachineSwitcher.svelte';
   import AccessoryPicker from './AccessoryPicker.svelte';
-  import { coord } from '../lib/format';
+  import { preferences } from '../state/preferences.svelte';
+  import { lengthNumber, lengthUnit } from '../lib/units';
+
+  const system = $derived(preferences.value.units);
 
   /** The connected machine's panel, else the selected machine's. */
   const adapter = $derived(shownAdapter());
@@ -55,7 +58,12 @@
         <h3>Job origin</h3>
         {#if jobSettings.origin === 'user-origin' && jobSettings.userOrigin}
           <span class="mono muted small"
-            >{coord(jobSettings.userOrigin.x)}, {coord(jobSettings.userOrigin.y)}</span
+            >{lengthNumber(jobSettings.userOrigin.x, system, 3)}, {lengthNumber(
+              jobSettings.userOrigin.y,
+              system,
+              3,
+            )}
+            {lengthUnit(system)}</span
           >
         {/if}
       </div>

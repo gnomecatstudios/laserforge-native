@@ -41,6 +41,8 @@ import { preview } from './preview.svelte';
 import { frameOptions } from './frame.svelte';
 import { planFrame } from '../lib/frame-plan';
 import { profiles } from './profiles.svelte';
+import { playJobSound, type JobSound } from '../lib/job-sounds';
+import { lengthNumber, lengthUnit } from '../lib/units';
 
 const CONSOLE_UI_LIMIT = 2000;
 
@@ -494,7 +496,10 @@ class MachineController {
     const position = this.position;
     if (!position || !editor.project) return;
     editor.commit((p) => setJobSettings(p, { origin: 'user-origin', userOrigin: position }));
-    toast.success(`Origin set to ${position.x.toFixed(1)}, ${position.y.toFixed(1)}`);
+    const units = preferences.value.units;
+    toast.success(
+      `Origin set to ${lengthNumber(position.x, units)}, ${lengthNumber(position.y, units)} ${lengthUnit(units)}`,
+    );
   }
 
   /** Moves to the user origin (or 0,0) with the laser off. */
@@ -683,9 +688,35 @@ class MachineController {
     }
   }
 
+  /** Kind of the run in progress, so only real jobs chime (a looping frame would beep every pass). */
+  private runKind: 'job' | 'frame' | null = null;
+
   private onJobEvent(event: Parameters<Parameters<JobRunner['onEvent']>[0]>[0]): void {
-    if (event.type === 'failed') toast.error(`Job failed: ${event.reason}`, { duration: 0 });
-    if (event.type === 'aborted') toast.info('Job stopped');
+    switch (event.type) {
+      case 'started':
+        this.runKind = event.kind;
+        this.chime('start');
+        break;
+      case 'completed':
+        this.chime('complete');
+        this.runKind = null;
+        break;
+      case 'failed':
+        toast.error(`Job failed: ${event.reason}`, { duration: 0 });
+        this.chime('failed');
+        this.runKind = null;
+        break;
+      case 'aborted':
+        toast.info('Job stopped');
+        this.chime('stopped');
+        this.runKind = null;
+        break;
+    }
+  }
+
+  /** Job start and stop sounds (Preferences → Job sounds). */
+  private chime(sound: JobSound): void {
+    if (this.runKind === 'job' && preferences.value.jobSounds) playJobSound(sound);
   }
 
   pause(): void {

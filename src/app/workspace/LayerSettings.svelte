@@ -2,6 +2,7 @@
   import RotateCcw from '@lucide/svelte/icons/rotate-ccw';
   import { lineLimit } from 'libopenlaser/cam';
   import NumberField from '$lib/ui/NumberField.svelte';
+  import LengthField from '../lib/LengthField.svelte';
   import Toggle from '$lib/ui/Toggle.svelte';
   import { DEFAULT_IMAGE_SETTINGS } from 'libopenlaser/cam';
   import { DEFAULT_FILL_SETTINGS, DEFAULT_LINE_SETTINGS } from 'libopenlaser/project';
@@ -23,7 +24,15 @@
   import LaserSourcePicker from './LaserSourcePicker.svelte';
   import MaterialPicker from './MaterialPicker.svelte';
   import { activeAdapter } from '../machines/registry';
-  import { CO2_MIN_FIRING_PERCENT, speedFromUnit, speedToUnit } from '../lib/units';
+  import {
+    CO2_MIN_FIRING_PERCENT,
+    speedDecimals,
+    speedFromUnit,
+    speedStep,
+    speedToUnit,
+    speedUnitLabel,
+  } from '../lib/units';
+  import { preferences } from '../state/preferences.svelte';
 
   let { layer }: { layer: Layer } = $props();
   /**
@@ -46,6 +55,7 @@
   );
 
   const speedUnit = $derived(profiles.active.speedUnit);
+  const system = $derived(preferences.value.units);
   /** Scan settings steer a moving head; machines that draw one bitmap themselves have none. */
   const scan = $derived(activeAdapter().capabilities.scanSettings);
   const weakForTube = $derived(
@@ -135,13 +145,13 @@
       <NumberField
         label="Speed"
         hint="How fast the head moves while the laser burns"
-        unit={speedUnit}
-        value={speedToUnit(layer.speed, speedUnit)}
-        decimals={speedUnit === 'mm/s' ? 1 : 0}
-        min={speedToUnit(1, speedUnit)}
-        max={speedToUnit(maxRate, speedUnit)}
-        step={speedUnit === 'mm/s' ? 1 : 10}
-        onchange={(v, l) => set({ speed: speedFromUnit(v, speedUnit) }, l, 'speed')}
+        unit={speedUnitLabel(speedUnit, system)}
+        value={speedToUnit(layer.speed, speedUnit, system)}
+        decimals={speedDecimals(speedUnit, system)}
+        min={speedToUnit(1, speedUnit, system)}
+        max={speedToUnit(maxRate, speedUnit, system)}
+        step={speedStep(speedUnit, system)}
+        onchange={(v, l) => set({ speed: speedFromUnit(v, speedUnit, system) }, l, 'speed')}
         testid="layer-speed"
       />
     {/if}
@@ -173,10 +183,9 @@
     {/if}
 
     {#if layer.mode === 'line'}
-      <NumberField
+      <LengthField
         label="Kerf offset"
         hint="Shifts cut lines by half the beam width so parts come out at size: outlines grow, holes shrink. Negative does the reverse"
-        unit="mm"
         decimals={3}
         value={line.kerfOffset}
         min={-5}
@@ -185,10 +194,9 @@
         onchange={(v, l) => setLine({ kerfOffset: v }, l, 'kerf')}
       />
     {:else if layer.mode === 'fill' && scan}
-      <NumberField
+      <LengthField
         label="Interval"
         hint="Distance between fill lines. Smaller is denser and slower"
-        unit="mm"
         decimals={3}
         value={fill.interval}
         min={0.01}
@@ -207,10 +215,9 @@
         step={1}
         onchange={(v, l) => setFill({ angle: v }, l, 'angle')}
       />
-      <NumberField
+      <LengthField
         label="Overscan"
         hint="Laser-off run past each line end, so the head is at full speed while it burns"
-        unit="mm"
         decimals={1}
         value={fill.overscan}
         min={0}
@@ -243,10 +250,9 @@
           testid="layer-dpi"
         />
       {/if}
-      <NumberField
+      <LengthField
         label="Overscan"
         hint="Laser-off run past each line end, so the head is at full speed while it burns"
-        unit="mm"
         decimals={1}
         value={image.overscan}
         min={0}

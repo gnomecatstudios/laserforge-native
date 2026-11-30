@@ -2,7 +2,8 @@
   import Dialog from '$lib/ui/Dialog.svelte';
   import NumberField from '$lib/ui/NumberField.svelte';
   import Toggle from '$lib/ui/Toggle.svelte';
-  import type { ThemePreference } from '$lib/storage/preferences';
+  import type { ThemePreference, UnitSystem } from '$lib/storage/preferences';
+  import { playJobSound } from '../lib/job-sounds';
   import { preferences } from '../state/preferences.svelte';
   import { ui } from '../state/ui.svelte';
   import { resetTour } from '../state/tour';
@@ -13,6 +14,10 @@
     { id: 'system', label: 'System' },
     { id: 'dark', label: 'Dark' },
     { id: 'light', label: 'Light' },
+  ];
+  const UNITS: Array<{ id: UnitSystem; label: string; hint: string }> = [
+    { id: 'metric', label: 'Metric', hint: 'Millimetres, and mm/min or mm/s' },
+    { id: 'imperial', label: 'Imperial', hint: 'Inches, and in/min or in/s' },
   ];
 </script>
 
@@ -72,7 +77,42 @@
     />
 
     <h3>Units</h3>
-    <p class="muted">Millimetres and mm/min throughout.</p>
+    <div class="field">
+      Lengths and speeds
+      <div class="segmented" role="group" aria-label="Units" data-testid="units-picker">
+        {#each UNITS as u (u.id)}
+          <button
+            type="button"
+            aria-pressed={p.units === u.id}
+            title={u.hint}
+            onclick={() => preferences.update({ units: u.id })}>{u.label}</button
+          >
+        {/each}
+      </div>
+    </div>
+    <p class="muted">
+      {p.units === 'imperial' ? 'Inches and in/min (or in/s)' : 'Millimetres and mm/min (or mm/s)'} on screen. Projects
+      and G-code always stay in millimetres, so files open the same either way.
+    </p>
+
+    <h3>Sounds</h3>
+    <Toggle
+      label="Play a sound when a job starts and stops"
+      hint="A rising chime at the start, a bright one when it finishes, a falling one when stopped, and a low buzz if it fails"
+      checked={p.jobSounds}
+      onchange={(c) => {
+        void preferences.update({ jobSounds: c });
+        if (c) playJobSound('start');
+      }}
+      testid="job-sounds"
+    />
+    <div class="sound-tests" role="group" aria-label="Try the job sounds">
+      <span class="muted">Try:</span>
+      <button type="button" class="btn small" onclick={() => playJobSound('start')}>Start</button>
+      <button type="button" class="btn small" onclick={() => playJobSound('complete')}>Finished</button>
+      <button type="button" class="btn small" onclick={() => playJobSound('stopped')}>Stopped</button>
+      <button type="button" class="btn small" onclick={() => playJobSound('failed')}>Failed</button>
+    </div>
 
     <h3>G-code debugging</h3>
     <Toggle
@@ -123,5 +163,12 @@
 
   .fit {
     align-self: flex-start;
+  }
+
+  .sound-tests {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
   }
 </style>

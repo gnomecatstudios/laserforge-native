@@ -14,6 +14,7 @@
   import LoaderCircle from '@lucide/svelte/icons/loader-circle';
   import { onMount } from 'svelte';
   import NumberField from '$lib/ui/NumberField.svelte';
+  import LengthField from '../lib/LengthField.svelte';
   import { findFont, nearestWeight, styleLabel, type CatalogFont } from 'libopenlaser/fonts';
   import { fonts } from '../state/fonts.svelte';
   import type { TextAlign, TextObject, TextModifier, WarpPreset } from 'libopenlaser/project';
@@ -173,9 +174,8 @@
                 >{/each}
             </select>
           {:else}
-            <NumberField
+            <LengthField
               label="Curve radius (0 = automatic)"
-              unit="mm"
               min={0}
               value={modifier.parameters.radius ?? 0}
               onchange={(value, live) =>
@@ -284,9 +284,8 @@
     <p class="hint">Negative bends down; positive bends up. Set 0° for straight text.</p>
     {#if object.pathLayout}
       <div class="grid" aria-label="Text on path">
-        <NumberField
+        <LengthField
           label="Path offset"
-          unit="mm"
           decimals={2}
           value={object.pathLayout.offset}
           onchange={(v, live) =>
@@ -296,9 +295,8 @@
               { live, field: 'path-offset' },
             )}
         />
-        <NumberField
+        <LengthField
           label="Baseline offset"
-          unit="mm"
           decimals={2}
           value={object.pathLayout.normalOffset}
           onchange={(v, live) =>
@@ -330,9 +328,8 @@
       <p class="hint">For text on a path, select this text and one vector with a single path.</p>
     {/if}
     <div class="grid">
-      <NumberField
+      <LengthField
         label="Size"
-        unit="mm"
         decimals={1}
         step={0.5}
         min={0.5}

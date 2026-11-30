@@ -3,9 +3,13 @@
   import Pause from '@lucide/svelte/icons/pause';
   import LoaderCircle from '@lucide/svelte/icons/loader-circle';
   import TriangleAlert from '@lucide/svelte/icons/triangle-alert';
-  import { count, distance, duration } from '../lib/format';
+  import { count, duration } from '../lib/format';
   import { preview } from '../state/preview.svelte';
   import { editor } from '../state/editor.svelte';
+  import { preferences } from '../state/preferences.svelte';
+  import { distanceLabel } from '../lib/units';
+
+  const system = $derived(preferences.value.units);
 
   const source = $derived(preview.source);
   const moves = $derived(source?.moves ?? null);
@@ -94,9 +98,10 @@
     <span data-testid="preview-lines">{count(lineAt)} / {count(lineCount)} lines</span>
     {#if source?.stats}
       <span class="muted"
-        >est. {duration(source.stats.estimatedSeconds)} · burn {distance(source.stats.burnDistance)} · travel {distance(
-          source.stats.travelDistance,
-        )}</span
+        >est. {duration(source.stats.estimatedSeconds)} · burn {distanceLabel(
+          source.stats.burnDistance,
+          system,
+        )} · travel {distanceLabel(source.stats.travelDistance, system)}</span
       >
     {/if}
   </div>

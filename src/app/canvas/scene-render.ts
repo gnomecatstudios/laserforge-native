@@ -5,6 +5,7 @@ import type { ImageObject, Layer, Project, SceneObject, TextObject } from 'libop
 import { textPlaceholderSize, type OutlinedObject } from 'libopenlaser/project';
 import { inkOn } from './ink';
 import { bedToScreen, bedToScreenMatrix, niceStep, type BedFrame, type View } from './viewport';
+import { fromLength, type UnitSystem } from '../lib/units';
 
 export interface Palette {
   bg: string;
@@ -294,13 +295,14 @@ function applyM(m: Mat2D, p: Vec2): Vec2 {
   return { x: m[0] * p.x + m[2] * p.y + m[4], y: m[1] * p.x + m[3] * p.y + m[5] };
 }
 
-/** Rulers along the top and left edges, labelled in bed mm. */
+/** Rulers along the top and left edges, labelled in bed mm (or inches when imperial is chosen). */
 export function drawRulers(
   ctx: CanvasRenderingContext2D,
   view: View,
   bed: BedFrame,
   palette: Palette,
   size: { width: number; height: number },
+  system: UnitSystem = 'metric',
 ): void {
   const thickness = 20;
   ctx.fillStyle = palette.surface;
@@ -315,26 +317,32 @@ export function drawRulers(
   ctx.lineTo(thickness + 0.5, size.height);
   ctx.stroke();
 
-  const step = niceStep(view.zoom);
+  // Ticks fall on round numbers of the display unit; `step` is that spacing in mm.
+  const perUnit = fromLength(1, system);
+  const unitStep = niceStep(view.zoom * perUnit);
+  const step = unitStep * perUnit;
   ctx.font = '400 10px "Geist Mono", ui-monospace, monospace';
   ctx.fillStyle = palette.textDim;
   ctx.textBaseline = 'middle';
-  const decimals = step < 1 ? 1 : 0;
-  for (let x = 0; x <= bed.width + 1e-9; x += step) {
+  const decimals = unitStep < 1 ? 1 : 0;
+  // Count ticks rather than adding steps, so inch positions don't drift with rounding.
+  for (let i = 0; i * step <= bed.width + 1e-9; i++) {
+    const x = i * step;
     const sx = bedToScreen(view, bed, { x, y: 0 }).x;
     if (sx < thickness || sx > size.width) continue;
     ctx.fillRect(Math.round(sx), thickness - 5, 1, 5);
-    ctx.fillText(x.toFixed(decimals), sx + 3, thickness / 2 - 1);
+    ctx.fillText((i * unitStep).toFixed(decimals), sx + 3, thickness / 2 - 1);
   }
   ctx.save();
-  for (let y = 0; y <= bed.height + 1e-9; y += step) {
+  for (let i = 0; i * step <= bed.height + 1e-9; i++) {
+    const y = i * step;
     const sy = bedToScreen(view, bed, { x: 0, y }).y;
     if (sy < thickness || sy > size.height) continue;
     ctx.fillRect(thickness - 5, Math.round(sy), 5, 1);
     ctx.save();
     ctx.translate(thickness / 2, sy - 3);
     ctx.rotate(-Math.PI / 2);
-    ctx.fillText(y.toFixed(decimals), 0, 0);
+    ctx.fillText((i * unitStep).toFixed(decimals), 0, 0);
     ctx.restore();
   }
   ctx.restore();

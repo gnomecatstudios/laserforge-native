@@ -8,6 +8,8 @@
   import Check from '@lucide/svelte/icons/check';
   import Dialog from '$lib/ui/Dialog.svelte';
   import NumberField from '$lib/ui/NumberField.svelte';
+  import SpeedField from '../lib/SpeedField.svelte';
+  import LengthField from '../lib/LengthField.svelte';
   import Toggle from '$lib/ui/Toggle.svelte';
   import { confirm } from '$lib/ui/confirm.svelte';
   import { toast } from '$lib/ui/toasts.svelte';
@@ -23,6 +25,10 @@
   import { profiles } from '../state/profiles.svelte';
   import { ADAPTERS, adapterFor, CONTROLLER_IDS } from '../machines/registry';
   import { ui } from '../state/ui.svelte';
+  import { preferences } from '../state/preferences.svelte';
+  import { speedUnitLabel } from '../lib/units';
+
+  const system = $derived(preferences.value.units);
 
   let selectedId = $state<string | null>(null);
   const selected = $derived(
@@ -204,24 +210,23 @@
                   type="button"
                   aria-pressed={selected.speedUnit === unit}
                   title={unit === 'depth' ? 'LaserPecker depth, 1 to 100' : undefined}
-                  onclick={() => patch({ speedUnit: unit })}>{unit === 'depth' ? 'Depth' : unit}</button
+                  onclick={() => patch({ speedUnit: unit })}
+                  >{unit === 'depth' ? 'Depth' : speedUnitLabel(unit, system)}</button
                 >
               {/each}
             </div>
           </div>
         </div>
         <div class="grid">
-          <NumberField
+          <LengthField
             label="Bed width"
-            unit="mm"
             value={selected.bedWidth}
             min={10}
             max={3000}
             onchange={(v) => patch({ bedWidth: v })}
           />
-          <NumberField
+          <LengthField
             label="Bed height"
-            unit="mm"
             value={selected.bedHeight}
             min={10}
             max={3000}
@@ -256,20 +261,18 @@
               max={2000000}
               onchange={(v) => patch({ baudRate: v })}
             />
-            <NumberField
+            <SpeedField
               label="Jog speed"
               hint="How fast the jog pad moves the head"
-              unit="mm/min"
               value={selected.defaultJogSpeed}
               min={1}
               max={60000}
               step={100}
               onchange={(v) => patch({ defaultJogSpeed: v })}
             />
-            <NumberField
+            <SpeedField
               label="Frame speed"
               hint="How fast the head traces a job's outline when framing"
-              unit="mm/min"
               value={selected.frameSpeed}
               min={1}
               max={60000}

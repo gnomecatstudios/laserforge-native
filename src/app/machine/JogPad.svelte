@@ -6,12 +6,30 @@
   import House from '@lucide/svelte/icons/house';
   import type { Component, Snippet } from 'svelte';
   import { machine } from '../state/machine.svelte';
-  import { coord } from '../lib/format';
+  import { preferences } from '../state/preferences.svelte';
+  import { fromLength, lengthNumber, lengthUnit, toLength } from '../lib/units';
+
+  const system = $derived(preferences.value.units);
 
   /** `children` sits under the step picker: machine actions such as unlock and air assist. */
   let { disabled = false, children }: { disabled?: boolean; children?: Snippet } = $props();
 
-  const STEPS = [0.1, 1, 10, 50];
+  /** Jog steps in the display unit; the machine always moves in mm. */
+  const METRIC_STEPS = [0.1, 1, 10, 50];
+  const IMPERIAL_STEPS = [0.01, 0.1, 0.5, 2];
+  const steps = $derived(system === 'imperial' ? IMPERIAL_STEPS : METRIC_STEPS);
+  const isStep = (s: number) => Math.abs(fromLength(s, system) - machine.jogStep) < 1e-6;
+
+  // Switching units leaves a step the pad no longer offers: pick the nearest one it does.
+  $effect(() => {
+    const list = steps;
+    if (list.some(isStep)) return;
+    const current = toLength(machine.jogStep, system);
+    const nearest = list.reduce((a, b) =>
+      Math.abs(Math.log(b / current)) < Math.abs(Math.log(a / current)) ? b : a,
+    );
+    machine.jogStep = fromLength(nearest, system);
+  });
   /** Holding a jog button longer than this switches to continuous jogging. */
   const HOLD_MS = 350;
 
@@ -94,18 +112,18 @@
   </div>
   <div class="readout">
     <div class="pos mono" data-testid="position">
-      <span><span class="muted">X</span> {coord(machine.position?.x ?? 0)}</span>
-      <span><span class="muted">Y</span> {coord(machine.position?.y ?? 0)}</span>
+      <span><span class="muted">X</span> {lengthNumber(machine.position?.x ?? 0, system, 3)}</span>
+      <span><span class="muted">Y</span> {lengthNumber(machine.position?.y ?? 0, system, 3)}</span>
     </div>
     <div class="step-block">
-      <span class="unit">Step (mm)</span>
+      <span class="unit">Step ({lengthUnit(system)})</span>
       <div class="steps" role="group" aria-label="Jog step">
-        {#each STEPS as s (s)}
+        {#each steps as s (s)}
           <button
             type="button"
             class="step mono"
-            aria-pressed={machine.jogStep === s}
-            onclick={() => (machine.jogStep = s)}
+            aria-pressed={isStep(s)}
+            onclick={() => (machine.jogStep = fromLength(s, system))}
             {disabled}>{s}</button
           >
         {/each}

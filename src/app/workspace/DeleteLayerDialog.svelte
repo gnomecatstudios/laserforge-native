@@ -6,6 +6,9 @@
   import { editor } from '../state/editor.svelte';
   import { layerSummary } from '../lib/layers';
   import { profiles } from '../state/profiles.svelte';
+  import { preferences } from '../state/preferences.svelte';
+
+  const system = $derived(preferences.value.units);
 
   let { layer, onclose }: { layer: Layer; onclose: () => void } = $props();
 
@@ -40,7 +43,7 @@
         >
           <span class="dot" style="background: {option.color}"></span>
           <span class="name">{option.name}</span>
-          <span class="summary mono">{layerSummary(option, profiles.active.speedUnit)}</span>
+          <span class="summary mono">{layerSummary(option, profiles.active.speedUnit, system)}</span>
         </button>
       {/each}
     </div>

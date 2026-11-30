@@ -18,6 +18,9 @@
   import ColorSwatch from './ColorSwatch.svelte';
   import LayerObjectRow from './LayerObjectRow.svelte';
   import type { LayerDragState } from './layer-drag.svelte';
+  import { preferences } from '../state/preferences.svelte';
+
+  const system = $derived(preferences.value.units);
 
   interface Props {
     layer: Layer;
@@ -223,7 +226,7 @@
   </div>
   <span class="summary mono">
     {#if burning}<span class="burning-tag">Burning</span>{/if}
-    {layerSummary(layer, profiles.active.speedUnit)}
+    {layerSummary(layer, profiles.active.speedUnit, system)}
   </span>
   {#if expanded}
     <ul class="objects" role="group" aria-label="Objects on {layer.name}">

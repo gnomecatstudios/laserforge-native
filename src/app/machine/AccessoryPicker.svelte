@@ -1,11 +1,15 @@
 <script lang="ts">
-  import NumberField from '$lib/ui/NumberField.svelte';
+  import LengthField from '../lib/LengthField.svelte';
   import { accessories, activeAccessory, objectDiameter } from 'libopenlaser/project';
   import { setJobSettings } from 'libopenlaser/project';
   import type { Id, JobSettings } from 'libopenlaser/project';
   import { editor } from '../state/editor.svelte';
   import { profiles } from '../state/profiles.svelte';
   import { connectedSession } from '../machines/registry';
+  import { preferences } from '../state/preferences.svelte';
+  import { sizeText } from '../lib/units';
+
+  const system = $derived(preferences.value.units);
 
   /**
    * What is fitted for this job: the flat bed, or one of the machine's accessories. The work area,
@@ -46,7 +50,7 @@
           type="button"
           aria-pressed={current?.id === accessory.id}
           disabled={busy}
-          title="{accessory.label}: {accessory.bedWidth} × {accessory.bedHeight} mm"
+          title="{accessory.label}: {sizeText(accessory.bedWidth, accessory.bedHeight, system, 0)}"
           onclick={() => pick(accessory.id)}
           data-testid="accessory-{accessory.id}">{shortName(accessory.label)}</button
         >
@@ -54,10 +58,9 @@
     </div>
     {#if current?.kind === 'rotary'}
       <div class="rotary">
-        <NumberField
+        <LengthField
           label="Diameter"
           hint="Across the object where it burns. One turn is the height of the work area"
-          unit="mm"
           min={1}
           max={1000}
           step={1}

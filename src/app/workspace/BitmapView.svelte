@@ -24,6 +24,10 @@
   import TracePanel from './TracePanel.svelte';
   import TracePreview from './TracePreview.svelte';
   import { tracing } from './trace.svelte';
+  import { preferences } from '../state/preferences.svelte';
+  import { sizeText } from '../lib/units';
+
+  const system = $derived(preferences.value.units);
 
   /**
    * Colors are picked on the original, so it always shows. Beside it: the engraving (Split) or the
@@ -221,7 +225,7 @@
       <div class="stage-head">
         <span class="name" title={current.name}>{current.name}</span>
         <span class="mono muted small" data-testid="bitmap-grid">
-          {sizeMm.w.toFixed(1)} × {sizeMm.h.toFixed(1)} mm · {grid.cols} × {grid.rows} px @ {settings.dpi} dpi
+          {sizeText(sizeMm.w, sizeMm.h, system)} · {grid.cols} × {grid.rows} px @ {settings.dpi} dpi
         </span>
         <div class="segmented small" role="group" aria-label="Compare">
           {#each COMPARE as [id, label] (id)}
