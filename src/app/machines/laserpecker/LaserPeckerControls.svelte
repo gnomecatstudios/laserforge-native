@@ -5,12 +5,18 @@
   import CircleStop from '@lucide/svelte/icons/circle-stop';
   import { laserpecker } from './session.svelte';
   import StopButton from '../../machine/StopButton.svelte';
+  import FrameOptionsFields from '../../machine/FrameOptionsFields.svelte';
+  import { frameOptions } from '../../state/frame.svelte';
 
   const activity = $derived(laserpecker.state.activity);
 </script>
 
 <!-- Pinned below the scrolling side panel, so Stop never scrolls out of view (DESIGN §7). -->
 <div class="controls" data-testid="lp-controls">
+  {#if activity !== 'engraving' && activity !== 'paused'}
+    <!-- The device traces rectangles only, so there is no shape choice here. -->
+    <FrameOptionsFields shape={false} disabled={activity === 'framing'} />
+  {/if}
   <div class="row">
     {#if activity === 'framing'}
       <button
@@ -26,7 +32,8 @@
         disabled={activity !== 'idle'}
         title="Trace the outline at the lowest power"
         onclick={() => laserpecker.frame()}
-        data-testid="lp-frame"><Scan size={14} />Frame</button
+        data-testid="lp-frame"
+        ><Scan size={14} />{frameOptions.target === 'selection' ? 'Frame selection' : 'Frame'}</button
       >
     {/if}
     {#if activity === 'paused'}

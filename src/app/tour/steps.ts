@@ -32,6 +32,7 @@ import Square from '@lucide/svelte/icons/square';
 import Type from '@lucide/svelte/icons/type';
 import Languages from '@lucide/svelte/icons/languages';
 import Shapes from '@lucide/svelte/icons/shapes';
+import SquareDashed from '@lucide/svelte/icons/square-dashed';
 import Ruler from '@lucide/svelte/icons/ruler';
 import Move from '@lucide/svelte/icons/move';
 import Play from '@lucide/svelte/icons/play';
@@ -258,12 +259,23 @@ export const TOUR_STEPS: TourStep[] = [
     art: 'run',
     points: [
       { icon: Scan, text: 'Frame once or on a loop, laser off or at 1% to line things up' },
+      { icon: SquareDashed, text: 'Frame all or just the selection, as a box or a snug outline' },
       { icon: Gauge, text: 'Pause, resume, and live speed and power overrides' },
       { icon: OctagonX, text: 'Esc stops the job instantly' },
       { icon: Ghost, text: 'A faint ghost shows where a job from a user or current origin burns' },
       { icon: Layers, text: 'The layer being burned lights up in the Layers panel' },
     ],
-    features: ['framing', 'frame-loop', 'job-control', 'job-ghost', 'burning-layer', 'overrides', 'stop-esc'],
+    features: [
+      'framing',
+      'frame-loop',
+      'frame-selection',
+      'frame-outline',
+      'job-control',
+      'job-ghost',
+      'burning-layer',
+      'overrides',
+      'stop-esc',
+    ],
   },
   {
     id: 'machine',

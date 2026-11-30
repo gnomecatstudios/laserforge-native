@@ -1,4 +1,4 @@
-import type { Rect } from '../../geometry/types';
+import type { Rect, Vec2 } from '../../geometry/types';
 import type { MachineProfile } from '../../project/types';
 import { formatNumber } from '../grbl/gcode-format';
 
@@ -15,26 +15,38 @@ export function buildFrameGcode(
   profile: MachineProfile,
   yAxis: { letter: 'Y' | 'A'; scale: number } | null = null,
 ): string[] {
+  const ring = [
+    { x: bounds.minX, y: bounds.minY },
+    { x: bounds.maxX, y: bounds.minY },
+    { x: bounds.maxX, y: bounds.maxY },
+    { x: bounds.minX, y: bounds.maxY },
+  ];
+  return buildOutlineFrameGcode(ring, profile, yAxis);
+}
+
+/**
+ * G-code that traces a closed ring (an outline frame: the convex hull of what burns) back to its
+ * first point, with the same speed, power and safety rules as `buildFrameGcode`.
+ */
+export function buildOutlineFrameGcode(
+  ring: readonly Vec2[],
+  profile: MachineProfile,
+  yAxis: { letter: 'Y' | 'A'; scale: number } | null = null,
+): string[] {
+  if (ring.length === 0) throw new Error('Nothing to frame.');
   // On a rotary, Y goes out scaled or on the A axis, as the job does.
   const Y = yAxis?.letter ?? 'Y';
   const scale = yAxis?.scale ?? 1;
-  const x0 = formatNumber(bounds.minX);
-  const y0 = formatNumber(bounds.minY * scale);
-  const x1 = formatNumber(bounds.maxX);
-  const y1 = formatNumber(bounds.maxY * scale);
+  const at = (p: Vec2) => `X${formatNumber(p.x)} ${Y}${formatNumber(p.y * scale)}`;
   const percent = Math.min(MAX_FRAME_POWER_PERCENT, Math.max(0, profile.framePowerPercent));
   const power = Math.round((percent / 100) * profile.maxS);
   const feed = formatNumber(Math.max(1, profile.frameSpeed), 0);
 
-  const lines = ['G90', 'G21', 'M5 S0', `G0 X${x0} ${Y}${y0}`];
+  const lines = ['G90', 'G21', 'M5 S0', `G0 ${at(ring[0])}`];
   if (power > 0) lines.push(`M3 S${power}`);
   const s = power > 0 ? '' : ' S0';
-  lines.push(
-    `G1 X${x1} ${Y}${y0} F${feed}${s}`,
-    `G1 X${x1} ${Y}${y1}`,
-    `G1 X${x0} ${Y}${y1}`,
-    `G1 X${x0} ${Y}${y0}`,
-    'M5 S0',
-  );
+  const path = [...ring.slice(1), ring[0]];
+  path.forEach((p, i) => lines.push(i === 0 ? `G1 ${at(p)} F${feed}${s}` : `G1 ${at(p)}`));
+  lines.push('M5 S0');
   return lines;
 }

@@ -27,6 +27,7 @@ import { toast } from '$lib/ui/toasts.svelte';
 import { encodeInWorker } from '../../lib/cam-client';
 import type { JobSummary } from '../../lib/job-summary';
 import { editor } from '../../state/editor.svelte';
+import { frameOptions } from '../../state/frame.svelte';
 import { appendCapped, JobWakeLock } from '../../state/machine-support';
 import type { SafetyChoice, SafetyRequest } from '../../state/machine.svelte';
 import { profiles } from '../../state/profiles.svelte';
@@ -191,12 +192,17 @@ class LaserPeckerSession implements MachineSession {
 
   // ------------------------------------------------------------ jobs
 
-  private async compile(): Promise<{ payload: LaserPeckerPayload | null; blocking: string[] } | null> {
-    const project = editor.project;
-    if (!project) {
+  /** Encodes the job, or only `only` (the selected objects) for a frame of the selection. */
+  private async compile(
+    only: ReadonlySet<string> | null = null,
+  ): Promise<{ payload: LaserPeckerPayload | null; blocking: string[] } | null> {
+    const open = editor.project;
+    if (!open) {
       toast.info('Open a project first.');
       return null;
     }
+    // LaserPecker jobs burn at bed positions, so the selection's frame is where it burns in the job.
+    const project = only ? { ...open, objects: open.objects.filter((o) => only.has(o.id)) } : open;
     try {
       const r = this.resolution;
       const { payload, warnings } = await encodeInWorker('laserpecker', {
@@ -224,8 +230,12 @@ class LaserPeckerSession implements MachineSession {
     return connection;
   }
 
-  /** Traces the job outline with the beam at its lowest power until stopped. */
-  async frame(): Promise<void> {
+  /**
+   * Traces the job's rectangle, or the selected objects' (Objects: Selected), with the beam at its
+   * lowest power until stopped. The device traces rectangles only, so the frame shape setting does
+   * not apply.
+   */
+  async frame(options: { wholeJob?: boolean } = {}): Promise<void> {
     const connection = this.ready();
     if (!connection) return;
     if (!this.frameConfirmed) {
@@ -237,10 +247,15 @@ class LaserPeckerSession implements MachineSession {
       if (!ok) return;
       this.frameConfirmed = true;
     }
-    const job = await this.compile();
+    const selection = options.wholeJob ? null : frameOptions.selection;
+    const job = await this.compile(selection?.ids ?? null);
     if (!job) return;
     if (!job.payload) {
-      toast.warning('Nothing to frame yet.');
+      toast.warning(
+        selection
+          ? 'Nothing selected burns. Turn on output for its layer, or frame the whole job.'
+          : 'Nothing to frame yet.',
+      );
       return;
     }
     const rect = job.payload.frame;
@@ -248,7 +263,8 @@ class LaserPeckerSession implements MachineSession {
     connection
       .frame({ rect, px: this.resolution.px })
       .catch((error: unknown) => toast.error(errorMessage(error)));
-    this.framedKey = rectKey(rect);
+    // Only a frame of the whole job counts as "framed" in the pre-flight.
+    this.framedKey = selection ? null : rectKey(rect);
   }
 
   async stopFrame(): Promise<void> {
@@ -299,7 +315,7 @@ class LaserPeckerSession implements MachineSession {
     });
     this.safetyRequest = null;
     if (choice === 'frame') {
-      await this.frame();
+      await this.frame({ wholeJob: true });
       return;
     }
     if (choice !== 'start' || !this.connected) return;

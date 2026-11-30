@@ -77,6 +77,65 @@ test('framing loops until stopped, with low power after a warning', async ({ pag
   await expect(page.getByTestId('machine-state')).toHaveText(/IDLE/i, { timeout: 15_000 });
 });
 
+/** Clicks Frame, waits for the pass to end and returns where the head stopped (the frame's start). */
+async function frameAndRead(page: import('@playwright/test').Page): Promise<{ x: number; y: number }> {
+  await page.getByTestId('frame').click();
+  const notHomed = page.getByRole('button', { name: 'Start anyway' });
+  if (await notHomed.isVisible({ timeout: 1000 }).catch(() => false)) await notHomed.click();
+  await expect(page.getByTestId('frame')).toBeEnabled({ timeout: 30_000 });
+  await expect(page.getByTestId('machine-state')).toHaveText(/IDLE/i, { timeout: 15_000 });
+  await page.waitForTimeout(600);
+  const text = (await page.getByTestId('position').textContent()) ?? '';
+  const [x, y] = [...text.matchAll(/-?\d+\.\d+/g)].map((m) => Number(m[0]));
+  return { x, y };
+}
+
+test('frames only the selected objects, as a box or an outline', async ({ page }) => {
+  test.setTimeout(60_000);
+  await newProject(page);
+  await page.getByTestId('tool-rect').click();
+  await dragOnCanvas(page, [0.32, 0.35], [0.4, 0.45]);
+  await page.getByTestId('tool-ellipse').click();
+  await dragOnCanvas(page, [0.5, 0.35], [0.68, 0.62]);
+  await connectVirtual(page);
+  // The virtual machine moves in real time: trace quickly.
+  await page.getByTestId('frame-speed').fill('20000');
+  await page.getByTestId('frame-speed').press('Enter');
+
+  // The ellipse just drawn is selected: frame only it, as a box, then as an outline.
+  const selected = page.getByTestId('frame-target-selection');
+  await expect(selected).toBeEnabled();
+  await selected.click();
+  await expect(page.getByTestId('frame')).toHaveText(/Frame selection/);
+  await expect(page.getByTestId('frame-shape-box')).toHaveAttribute('aria-pressed', 'true');
+  const box = await frameAndRead(page);
+
+  await page.getByTestId('frame-shape-outline').click();
+  const outline = await frameAndRead(page);
+  // An outline starts at the ellipse's leftmost point, halfway up; a box at its corner.
+  expect(Math.abs(outline.x - box.x)).toBeLessThan(0.5);
+  expect(Math.abs(outline.y - box.y)).toBeGreaterThan(5);
+
+  // A frame of the selection alone does not count as framing the job.
+  await startJob(page);
+  await expect(page.getByTestId('safety-dialog')).toContainText('Not framed yet');
+  await page.getByRole('button', { name: 'Cancel' }).click();
+
+  // All frames the whole job, which reaches the rectangle further left.
+  await page.getByTestId('frame-target-job').click();
+  await expect(page.getByTestId('frame')).toHaveText(/^\s*Frame\s*$/);
+  const all = await frameAndRead(page);
+  expect(all.x).toBeLessThan(box.x - 20);
+
+  // Clearing the selection falls back to All.
+  await page.getByTestId('frame-target-selection').click();
+  await page.getByTestId('tool-select').click();
+  const bed = (await page.getByTestId('bed-canvas').boundingBox())!;
+  await page.mouse.click(bed.x + bed.width * 0.1, bed.y + bed.height * 0.9);
+  await expect(page.getByTestId('frame-target-selection')).toBeDisabled();
+  await expect(page.getByTestId('frame-target-job')).toHaveAttribute('aria-pressed', 'true');
+});
+
 /** Start job, then accept the "not homed" question if the unhomed virtual machine asks it. */
 async function startJob(page: import('@playwright/test').Page) {
   await page.getByTestId('start-job').click();

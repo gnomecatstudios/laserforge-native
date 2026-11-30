@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildFrameGcode } from 'libopenlaser/machine/job/frame';
+import { buildFrameGcode, buildOutlineFrameGcode } from 'libopenlaser/machine/job/frame';
 import { createRig, testProfile } from './helpers';
 
 const bounds = { minX: 20, minY: 30, maxX: 120, maxY: 80 };
@@ -34,5 +34,41 @@ describe('framing through the JobRunner', () => {
     await rig.clock.advance(3000);
     await rig.run(rig.runner.stop());
     expect(await frame).toBe('aborted');
+  });
+
+  it('traces an outline through every corner and back to the start', async () => {
+    const rig = await createRig();
+    const ring = [
+      { x: 20, y: 30 },
+      { x: 60, y: 25 },
+      { x: 90, y: 50 },
+      { x: 40, y: 80 },
+    ];
+    const lines = buildOutlineFrameGcode(ring, testProfile({ framePowerPercent: 1, maxS: 1000 }));
+    expect(lines.filter((l) => l.startsWith('G0') || l.startsWith('G1'))).toEqual([
+      'G0 X20 Y30',
+      'G1 X60 Y25 F3000',
+      'G1 X90 Y50',
+      'G1 X40 Y80',
+      'G1 X20 Y30',
+    ]);
+    expect(await rig.run(rig.runner.run(lines, { kind: 'frame' }))).toBe('completed');
+    expect(rig.sim.burns).toHaveLength(4);
+    for (const burn of rig.sim.burns) expect(burn).toMatchObject({ power: 10, mode: 'M3' });
+    expect(rig.sim.position).toEqual({ x: 20, y: 30, z: 0 });
+  });
+
+  it('frames a rectangle exactly as before', () => {
+    expect(buildFrameGcode(bounds, testProfile())).toEqual([
+      'G90',
+      'G21',
+      'M5 S0',
+      'G0 X20 Y30',
+      'G1 X120 Y30 F3000 S0',
+      'G1 X120 Y80',
+      'G1 X20 Y80',
+      'G1 X20 Y30',
+      'M5 S0',
+    ]);
   });
 });

@@ -63,6 +63,8 @@ export const NOTABLE_FEATURES = [
   'gcode-export',
   'framing',
   'frame-loop',
+  'frame-selection',
+  'frame-outline',
   'job-control',
   'job-ghost',
   'burning-layer',

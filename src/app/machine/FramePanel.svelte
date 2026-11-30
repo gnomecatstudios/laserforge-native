@@ -7,8 +7,13 @@
   import { MAX_FRAME_POWER_PERCENT } from 'libopenlaser/project';
   import { machine } from '../state/machine.svelte';
   import { profiles } from '../state/profiles.svelte';
+  import { frameOptions } from '../state/frame.svelte';
+  import FrameOptionsFields from './FrameOptionsFields.svelte';
 
-  /** Traces the job outline: laser off, or a faint line at up to 5 %, once or until stopped. */
+  /**
+   * Traces the job, or just the selected objects, as a box or an outline: laser off, or a faint
+   * line at up to 5 %, once or until stopped.
+   */
   const profile = $derived(profiles.active);
   const busy = $derived(machine.jobActive && !machine.framing);
   const looping = $derived(machine.framing && machine.frameLoop);
@@ -50,6 +55,7 @@
   </div>
 
   <div class="fields">
+    <FrameOptionsFields disabled={machine.framing} />
     <NumberField
       label="Laser"
       hint="Low power while framing so the beam shows where the job goes. 0 keeps it off"
@@ -97,7 +103,11 @@
         onclick={run}
         data-testid="frame"
       >
-        <Scan size={15} />{machine.frameRepeat ? 'Frame until stopped' : 'Frame'}
+        <Scan size={15} />{machine.frameRepeat
+          ? 'Frame until stopped'
+          : frameOptions.target === 'selection'
+            ? 'Frame selection'
+            : 'Frame'}
       </button>
     {/if}
     <button

@@ -9,7 +9,6 @@ import {
   JobRunner,
   WebSerialTransport,
   virtualGrblTransport,
-  buildFrameGcode,
   describeAlarm,
   isManualLaserOnCommand,
   numericSetting,
@@ -39,6 +38,8 @@ import { machinePresetName, presetProfileFields, type MachinePreset } from 'libo
 import { appendCapped, ConsoleBatcher, JobWakeLock } from './machine-support';
 import { preferences } from './preferences.svelte';
 import { preview } from './preview.svelte';
+import { frameOptions } from './frame.svelte';
+import { planFrame } from '../lib/frame-plan';
 import { profiles } from './profiles.svelte';
 
 const CONSOLE_UI_LIMIT = 2000;
@@ -537,7 +538,7 @@ class MachineController {
    * walk to the machine and line things up. Each pass is its own mini-job through the runner, so
    * Stop behaves exactly as during a job.
    */
-  async frame(options: { loop?: boolean } = {}): Promise<void> {
+  async frame(options: { loop?: boolean; wholeJob?: boolean } = {}): Promise<void> {
     if (this.framing) return;
     if (!(await this.preflight())) return;
     const job = await preview.ensure();
@@ -546,20 +547,23 @@ class MachineController {
       toast.warning('Nothing to frame yet.');
       return;
     }
+    // The selected objects or the whole job, as a box or an outline (see frame-plan.ts).
+    const selection = options.wholeJob ? null : frameOptions.selection;
+    const plan = planFrame(job, profiles.active, frameOptions.shape, selection);
+    if ('error' in plan) {
+      toast.warning(plan.error);
+      return;
+    }
     this.framing = true;
     this.frameLoop = options.loop ?? false;
     this.framePass = 0;
     try {
       do {
         this.framePass++;
-        const outcome = await this.run(
-          buildFrameGcode(bounds, profiles.active, job.yAxis),
-          'frame',
-          undefined,
-          job.offset,
-        );
+        const outcome = await this.run(plan.lines, 'frame', undefined, job.offset);
         if (outcome !== 'completed') break;
-        this.framedKey = boundsKey(bounds);
+        // Only a frame of the whole job counts as "framed" in the pre-flight.
+        if (plan.wholeJob) this.framedKey = boundsKey(bounds);
         // The machine reports Idle a moment after the last move; wait for it before the next pass.
         if (this.frameLoop) await this.waitForIdle();
       } while (this.frameLoop && this.connected && !this.state.alarm);
@@ -641,7 +645,7 @@ class MachineController {
     });
     this.safetyRequest = null;
     if (choice === 'frame') {
-      await this.frame();
+      await this.frame({ wholeJob: true });
       return;
     }
     if (choice !== 'start') return;

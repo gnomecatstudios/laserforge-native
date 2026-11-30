@@ -6,5 +6,6 @@ export * from './bezier';
 export * from './path';
 export * from './polygon';
 export * from './clipper';
+export * from './hull';
 
 export * from './simplify';

@@ -83,3 +83,41 @@ test('Stop stays on Help while a LaserPecker is connected', async ({ page }) => 
   await page.getByRole('button', { name: 'Help' }).click();
   await expect(page.getByTestId('page-help').getByTestId('stop')).toBeVisible();
 });
+
+test('a LaserPecker frames only the selected objects', async ({ page }) => {
+  await newProject(page);
+  await openMachine(page);
+  await page.getByTestId('change-machine').click();
+  await page.getByTestId('preset-search').fill('laserpecker lp2');
+  await page.getByRole('radio', { name: /LP2/ }).click();
+  await expect(page.getByTestId('machine-name')).toHaveText('LaserPecker LP2');
+
+  await page.getByTestId('tool-rect').click();
+  await dragOnCanvas(page, [0.3, 0.3], [0.4, 0.4]);
+  await page.getByTestId('tool-rect').click();
+  await dragOnCanvas(page, [0.6, 0.6], [0.7, 0.7]);
+  await page.getByTestId('lp-connect-virtual').click();
+  await expect(page.getByTestId('lp-state')).toHaveText('Idle');
+
+  // The device traces rectangles only: no shape choice, but the selection can be framed alone.
+  await expect(page.getByTestId('frame-shape')).toHaveCount(0);
+  await page.getByTestId('frame-target-selection').click();
+  await expect(page.getByTestId('lp-frame')).toHaveText(/Frame selection/);
+  await page.getByTestId('lp-frame').click();
+  await page.getByTestId('confirm-dialog').getByRole('button', { name: 'Frame' }).click();
+  await expect(page.getByTestId('lp-state')).toHaveText('Framing');
+  await page.getByTestId('lp-stop-frame').click();
+  await expect(page.getByTestId('lp-state')).toHaveText('Idle', { timeout: 5000 });
+
+  // Framing part of the job does not count as framing the job; Frame first frames all of it.
+  await page.getByTestId('lp-start').click();
+  const dialog = page.getByTestId('safety-dialog');
+  await expect(dialog).toContainText('Not framed yet');
+  await page.getByTestId('safety-frame').click();
+  await expect(page.getByTestId('lp-state')).toHaveText('Framing');
+  await page.getByTestId('lp-stop-frame').click();
+  await expect(page.getByTestId('lp-state')).toHaveText('Idle', { timeout: 5000 });
+  await page.getByTestId('lp-start').click();
+  await expect(dialog).toContainText('Framed');
+  await page.getByRole('button', { name: 'Cancel' }).click();
+});

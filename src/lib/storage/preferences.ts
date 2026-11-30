@@ -2,6 +2,9 @@ import type { ErrorPolicy } from 'libopenlaser/machine';
 
 export type ThemePreference = 'system' | 'dark' | 'light';
 
+/** What Frame traces: the rectangle around the design, or its convex outline (a rubber band). */
+export type FrameShape = 'box' | 'outline';
+
 /** How Bitmap mode draws the original: what shows through transparent areas, and the selection tint. */
 export interface BitmapViewColors {
   /** The two colors of the checkerboard behind transparent pixels, as #rrggbb. Equal for a solid fill. */
@@ -25,6 +28,7 @@ export interface Preferences {
   /** Keep the console scrolled to the newest line. */
   consoleAutoScroll: boolean;
   bitmapView: BitmapViewColors;
+  frameShape: FrameShape;
   debug: {
     gcodeComments: boolean;
     disableOptimizer: boolean;
@@ -40,6 +44,7 @@ export function defaultPreferences(): Preferences {
     quietConsole: true,
     consoleAutoScroll: true,
     bitmapView: { backdrop: [...DEFAULT_BITMAP_VIEW.backdrop], highlight: DEFAULT_BITMAP_VIEW.highlight },
+    frameShape: 'box',
     debug: { gcodeComments: false, disableOptimizer: false, leadingZero: true },
   };
 }
@@ -54,6 +59,7 @@ export function normalizePreferences(stored: unknown): Preferences {
     ...s,
     statusPollMs: Math.min(1000, Math.max(50, Number(s.statusPollMs) || defaults.statusPollMs)),
     bitmapView: normalizeBitmapView(s.bitmapView),
+    frameShape: s.frameShape === 'outline' ? 'outline' : 'box',
     debug: { ...defaults.debug, ...(s.debug ?? {}) },
   };
 }

@@ -101,6 +101,7 @@
       title: 'Run a job',
       items: [
         'Frame traces the job outline with the laser off. Turn on frame power in Machine profiles if you want a faint dot.',
+        'Under Frame, pick Selected to trace only the selected objects, and Outline to trace snugly around round or odd shapes.',
         'Start job checks the machine is idle and asks you to confirm safety on the first run.',
         'Stop, or Esc, halts the laser at once. Pause holds motion and Resume continues.',
         'Overrides change speed and power live while a job runs.',
@@ -132,7 +133,7 @@
       items: [
         'Pick LaserPecker LP2 or LP3 under Machine, then Connect Bluetooth (or USB with a USB-A to USB-C cable).',
         'The whole job burns as one image at the Power, Depth and Resolution in the panel. Jobs burn where they sit on the bed.',
-        'Frame traces the outline with the beam at its lowest power until you stop it.',
+        'Frame traces the outline with the beam at its lowest power until you stop it. Pick Selected to frame only the selected objects.',
         'If the laser refuses uploads, switch it off and on again.',
       ],
     },

@@ -43,7 +43,7 @@ export { REALTIME_BYTES } from './grbl/realtime';
 export { BED_SIZE_TOLERANCE_MM, DEFAULT_RX_SIZE } from './grbl/handshake';
 
 export { JobRunner, type JobRunnerOptions } from './job/runner';
-export { buildFrameGcode, MAX_FRAME_POWER_PERCENT } from './job/frame';
+export { buildFrameGcode, buildOutlineFrameGcode, MAX_FRAME_POWER_PERCENT } from './job/frame';
 export { prepareGcodeLines } from './job/gcode-lines';
 
 export { GrblSimulator, type GrblSimulatorOptions } from './simulator/simulator';
