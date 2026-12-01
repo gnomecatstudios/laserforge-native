@@ -2,6 +2,7 @@
   import SectionToggle from '../workspace/SectionToggle.svelte';
   import { sections } from '../state/sections.svelte';
   import SlidersHorizontal from '@lucide/svelte/icons/sliders-horizontal';
+  import Mountain from '@lucide/svelte/icons/mountain';
   import Split from '@lucide/svelte/icons/split';
   import PenTool from '@lucide/svelte/icons/pen-tool';
   import { toast } from '$lib/ui/toasts.svelte';
@@ -116,6 +117,15 @@
       data-testid="edit-image"
     >
       <SlidersHorizontal size={15} />Edit image
+    </button>
+    <button
+      type="button"
+      class="btn"
+      onclick={() => editor.depthImage(object.id)}
+      title="Make a depth map of this image for 3D relief engraving"
+      data-testid="depth-image"
+    >
+      <Mountain size={15} />Depth map
     </button>
   {/if}
 </section>

@@ -8,7 +8,7 @@ Laser engraving and cutting in the browser, as a library. Import or draw a desig
 libopenlaser powers [openlaser](https://openlaser.app), the laser app that runs in a browser tab.
 
 - **Machines**: GRBL lasers over USB, LaserPecker engravers over Bluetooth or USB, and Ruida CO₂ controllers through exported `.rd` files.
-- **CAM**: cut lines with kerf offset, hatched fills, and dithered or grayscale image engraving, compiled to G-code or each controller's own format.
+- **CAM**: cut lines with kerf offset, hatched fills, dithered or grayscale image engraving and depth maps for relief engraving, compiled to G-code or each controller's own format.
 - **Design**: SVG, DXF, image and G-code import, Google Fonts text outlines (with HarfBuzz for Bangla and other complex scripts), parametric shapes and bitmap tracing.
 - **Data**: nearly 80 machine presets, 1,300+ material presets, and the `.olaser` project format.
 - **No hardware needed** to build and test: virtual GRBL and LaserPecker devices answer like the real ones.
@@ -45,7 +45,7 @@ Connecting to a laser has to start from a user gesture, such as a click: the bro
 | Import                  | What's in it                                                                                             |
 | ----------------------- | -------------------------------------------------------------------------------------------------------- |
 | `libopenlaser/project`  | The document model and its operations, machine profiles and presets, material presets, `.olaser` files   |
-| `libopenlaser/cam`      | `compileJob` (project → toolpaths → G-code), time estimates and per-controller encoders (`encodeJob`)    |
+| `libopenlaser/cam`      | `compileJob` (project → G-code), estimates, controller encoders (`encodeJob`), depth maps (`depthMap`)   |
 | `libopenlaser/machine`  | Transports, the connection contract, GRBL and LaserPecker connections, job streaming and virtual devices |
 | `libopenlaser/import`   | `importSvg`, `importDxf`, `parseGcode`, `decodeImage`, and mapping imports onto project layers           |
 | `libopenlaser/fonts`    | The Google Fonts catalogue, local fonts, HarfBuzz shaping and `outlineText`                              |
@@ -343,6 +343,8 @@ export async function traceBitmap(image: Pixels, widthMm: number): Promise<Vecto
 ```
 
 Add the objects to a project with `addLayer(project, cutLayer)` and `addObjects(project, objects)`, then compile as above.
+
+For relief ("3D") engraving, `depthMap(source, depthPreset('dome').settings, { widthMm, heightMm })` from `libopenlaser/cam` turns a decoded image into a depth map: gray heights where white is the untouched surface and black the deepest burn. Photo presets turn tones into heights; shape presets raise art from its outline as domes, bevels or V-carves. Save `depthMapRgba(map)` as an image on a layer whose image settings use the `grayscale` algorithm, so power follows the gray, and draw `shadeRelief(map)` to preview the carving lit.
 
 ### Projects and presets
 

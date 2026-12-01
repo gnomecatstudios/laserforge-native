@@ -19,3 +19,27 @@ export {
 export * from './laserpecker';
 export * from './raster/color-key';
 export { DEFAULT_INK_OPTIONS, extractInk, type InkOptions } from './raster/ink';
+export {
+  DEFAULT_DEPTH_SETTINGS,
+  DEPTH_OUTPUT_PIXELS,
+  DEPTH_PRESETS,
+  DEPTH_PREVIEW_PIXELS,
+  depthGrid,
+  depthInput,
+  depthMap,
+  depthMapFrom,
+  depthMapRgba,
+  depthPreset,
+  normalizeDepthSettings,
+  shadeRelief,
+  type DepthInput,
+  type DepthMap,
+  type DepthMethod,
+  type DepthPreset,
+  type DepthPresetId,
+  type DepthProfile,
+  type DepthSettings,
+  type DepthSize,
+  type DepthSubject,
+  type ReliefOptions,
+} from './raster/depth';

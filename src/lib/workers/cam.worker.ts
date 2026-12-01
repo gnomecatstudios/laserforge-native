@@ -2,7 +2,16 @@
 import { compileJob } from 'libopenlaser/cam';
 import { encodeJob } from 'libopenlaser/cam';
 import { ditherPreview, extractInk, selectionWeights, separateRaster } from 'libopenlaser/cam';
-import type { MoveList, RasterCrop, RasterSource } from 'libopenlaser/cam';
+import {
+  DEPTH_OUTPUT_PIXELS,
+  DEPTH_PREVIEW_PIXELS,
+  depthGrid,
+  depthInput,
+  depthMapFrom,
+  depthMapRgba,
+  shadeRelief,
+} from 'libopenlaser/cam';
+import type { DepthInput, DepthSize, MoveList, RasterCrop, RasterSource } from 'libopenlaser/cam';
 import { parseGcode, splitGcodeLines, validateGcodeLines } from 'libopenlaser/import';
 import { decodeImage } from 'libopenlaser/import';
 import type { Project } from 'libopenlaser/project';
@@ -33,12 +42,29 @@ async function decodeProjectAssets(project: Project): Promise<Map<string, Raster
   return out;
 }
 
-async function toPng(part: RasterCrop): Promise<SeparatedPart> {
-  const canvas = new OffscreenCanvas(part.width, part.height);
+/**
+ * The depth preview's gray working copy, kept while only the settings change: one image at a time,
+ * at the size it is placed at.
+ */
+let depthPreviewInput: { key: string; input: DepthInput } | null = null;
+
+function previewDepthInput(assetId: string, source: RasterSource, size: DepthSize): DepthInput {
+  const grid = depthGrid(source, size);
+  const key = `${assetId} ${grid.width}x${grid.height}`;
+  if (depthPreviewInput?.key !== key) depthPreviewInput = { key, input: depthInput(source, size) };
+  return { gray: depthPreviewInput.input.gray, pxPerMm: grid.pxPerMm };
+}
+
+async function encodePng(data: Uint8ClampedArray, width: number, height: number): Promise<Blob> {
+  const canvas = new OffscreenCanvas(width, height);
   const context = canvas.getContext('2d');
   if (!context) throw new Error('Could not create a 2D canvas to save the image.');
-  context.putImageData(new ImageData(part.data, part.width, part.height), 0, 0);
-  const blob = await canvas.convertToBlob({ type: 'image/png' });
+  context.putImageData(new ImageData(data as Uint8ClampedArray<ArrayBuffer>, width, height), 0, 0);
+  return canvas.convertToBlob({ type: 'image/png' });
+}
+
+async function toPng(part: RasterCrop): Promise<SeparatedPart> {
+  const blob = await encodePng(part.data, part.width, part.height);
   return { x: part.x, y: part.y, width: part.width, height: part.height, blob };
 }
 
@@ -122,6 +148,31 @@ async function handle(
         rest: split.rest ? await toPng(split.rest) : null,
       };
       return { response: { id: request.id, ok: true, result }, transfer: [] };
+    }
+    case 'depth': {
+      const source = await decode(request.assetId, request.blob);
+      const output = request.purpose === 'output';
+      const size: DepthSize = {
+        widthMm: request.widthMm,
+        heightMm: request.heightMm,
+        maxPixels: output ? DEPTH_OUTPUT_PIXELS : DEPTH_PREVIEW_PIXELS,
+      };
+      const input = output ? depthInput(source, size) : previewDepthInput(request.assetId, source, size);
+      const map = depthMapFrom(input, request.settings);
+      const rgba = depthMapRgba(map);
+      const relief = output ? null : shadeRelief(map);
+      const result = {
+        width: map.width,
+        height: map.height,
+        rgba,
+        relief,
+        transparent: map.alpha !== null,
+        png: output ? await encodePng(rgba, map.width, map.height) : null,
+      };
+      return {
+        response: { id: request.id, ok: true, result },
+        transfer: relief ? [rgba.buffer, relief.buffer] : [rgba.buffer],
+      };
     }
     case 'ink': {
       const source = await decode(request.assetId, request.blob);

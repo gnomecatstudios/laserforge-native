@@ -19,6 +19,7 @@
   import Spline from '@lucide/svelte/icons/spline';
   import SquircleDashed from '@lucide/svelte/icons/squircle-dashed';
   import SlidersHorizontal from '@lucide/svelte/icons/sliders-horizontal';
+  import Mountain from '@lucide/svelte/icons/mountain';
   import PenTool from '@lucide/svelte/icons/pen-tool';
   import ImageOff from '@lucide/svelte/icons/image-off';
   import ImageIcon from '@lucide/svelte/icons/image';
@@ -152,6 +153,13 @@
           <SlidersHorizontal size={15} /><span>Edit image</span><span class="ol-menu-keys mono"
             >{formatCombo('Enter')}</span
           >
+        </ContextMenu.Item>
+        <ContextMenu.Item
+          class="ol-menu-item"
+          onSelect={() => later(() => editor.depthImage(id))}
+          data-testid="menu-depth-map"
+        >
+          <Mountain size={15} /><span>Make Depth Map</span>
         </ContextMenu.Item>
         <ContextMenu.Item
           class="ol-menu-item"

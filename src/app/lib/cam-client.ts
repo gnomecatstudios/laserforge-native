@@ -6,6 +6,8 @@ import type { EncodedJob, EncoderId, EncoderOptions, EncoderPayload } from 'libo
 import type {
   CompileRequest,
   CompileResult,
+  DepthRequest,
+  DepthResult,
   DitherRequest,
   DitherResult,
   ParseGcodeResult,
@@ -111,4 +113,9 @@ export function separateInWorker(request: Omit<SeparateRequest, 'type' | 'id'>):
 /** Ink only mode: keeps only the ink of a photographed sketch, on the preview worker (see `extractInk`). */
 export function extractInkInWorker(request: Omit<InkRequest, 'type' | 'id'>): Promise<InkResult> {
   return previewChannel.request<InkResult>({ type: 'ink', ...request });
+}
+
+/** A depth map for relief engraving, on the preview worker (see `depthMap`). */
+export function depthInWorker(request: Omit<DepthRequest, 'type' | 'id'>): Promise<DepthResult> {
+  return previewChannel.request<DepthResult>({ type: 'depth', ...request });
 }

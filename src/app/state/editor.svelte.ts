@@ -20,7 +20,8 @@ import { keepsAspectByDefault } from '../lib/selection';
 import type { Anchor, Asset, Id, Layer, LayerMode, Project, SceneObject } from 'libopenlaser/project';
 
 export type Tool = 'select' | 'node' | 'pen' | 'pan' | 'rect' | 'ellipse' | 'shape' | 'text' | 'measure';
-export type ViewMode = 'design' | 'bitmap' | 'preview';
+/** The workspace's views, in the order the top bar shows them. */
+export type ViewMode = 'design' | 'bitmap' | 'depth' | 'preview';
 
 /** A G-code file opened in sender mode: it bypasses design and CAM. */
 export interface GcodeDocument {
@@ -184,6 +185,12 @@ export class Editor {
   editImage(id: Id): void {
     this.select([id]);
     this.view = 'bitmap';
+  }
+
+  /** Opens Depth mode on one image: its depth map for relief engraving, beside the original. */
+  depthImage(id: Id): void {
+    this.select([id]);
+    this.view = 'depth';
   }
 
   select(ids: Iterable<Id>, mode: 'replace' | 'toggle' | 'add' = 'replace'): void {

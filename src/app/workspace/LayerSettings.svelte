@@ -37,10 +37,12 @@
   let { layer }: { layer: Layer } = $props();
   /**
    * An image's engraving settings (line density, dithering, tone) are edited in Design. Bitmap mode
-   * is for separating colors, so while it is open they are left out here; the machine settings
-   * (speed, power, scan direction) stay.
+   * is for separating colors and Depth mode for making relief maps, so while either is open they
+   * are left out here; the machine settings (speed, power, scan direction) stay.
    */
-  const engraveInDesign = $derived(editor.view === 'bitmap' && layer.mode === 'image');
+  const engraveInDesign = $derived(
+    (editor.view === 'bitmap' || editor.view === 'depth') && layer.mode === 'image',
+  );
 
   const line = $derived(layer.line ?? DEFAULT_LINE_SETTINGS);
   const fill = $derived(layer.fill ?? DEFAULT_FILL_SETTINGS);

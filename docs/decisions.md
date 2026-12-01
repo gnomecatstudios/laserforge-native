@@ -481,3 +481,35 @@ operations.
   that starts on it (unselected) draws a box over the traced lines; it would otherwise slide out
   from under them. A plain click selects it, and once selected it drags as usual. Bitmap mode
   shows a note in place of an engraving preview, since a reference never engraves.
+
+## Depth maps in Depth mode
+
+Depth mode, a tab between Bitmap and Preview, makes depth maps for relief ("3D") engraving. A
+map is a grayscale image: white is the untouched surface and black the deepest burn. The engine
+is `cam/raster/depth.ts`; it runs on the preview worker.
+
+- **A map is an ordinary image on a Grayscale layer.** Add to design writes a PNG asset and an
+  image object with the original's box and transform, on a new layer (a copy of the original's,
+  named "Depth map") set to Grayscale with neutral tone. CAM, the canvas, archives and every
+  machine's export need no changes, because grayscale engraving already maps darker pixels to
+  more power. The original is hidden underneath by default so another map can be made from it;
+  hidden objects never burn. One commit, so one undo removes the map and its layer.
+- **No learned depth estimation.** Monocular depth models would need tens of megabytes of weights
+  and a runtime in an app that works offline on a Raspberry Pi. Two transparent methods instead:
+  _Photo tones_ (a tone is a height, with Detail blending a heavily blurred copy for the broad
+  form) and _Shape_ (height rises with the distance in from the subject's edge along a round,
+  chamfer or cove profile). Presets cover the common results.
+- **Millimetres, not pixels.** Slope width and smoothing are measured on the placed image, so the
+  capped preview (1.2 MP) and the full-size map (up to 6 MP, at most 20 px/mm) look the same.
+  The worker keeps the preview's gray working copy while only settings change.
+- **Transparent is white paper**, as everywhere in CAM. Surface pixels keep the source's alpha in
+  the PNG; anything that burns is opaque.
+- **Sub-pixel edges.** Shape distances follow Gustavson's anti-aliased distance transform: edge
+  pixels' coverage and gradient place the edge within a pixel, seeding exact Felzenszwalb
+  transforms (one through the pixels inside the edge, one outside) that track the nearest seed.
+  Whole-pixel distances left ridges running in from slanted edges that the relief's shading showed
+  as streaks. Hard-edged art, with no partial pixels to read, keeps the half-pixel rule.
+- **The relief preview is shaded from unrounded heights**, so 8-bit steps don't show as contour
+  bands; deeper areas also darken, like char.
+- **Engraving settings stay in Design**, as in Bitmap mode: while Depth mode is open the Layers
+  panel shows speed, power and scan settings and links to Design for the rest.

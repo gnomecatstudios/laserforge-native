@@ -233,6 +233,16 @@
     </button>
     <button
       type="button"
+      aria-pressed={editor.view === 'depth'}
+      disabled={!editor.project}
+      title="Depth maps for 3D relief engraving"
+      onclick={() => (editor.view = 'depth')}
+      data-testid="view-depth"
+    >
+      Depth
+    </button>
+    <button
+      type="button"
       aria-pressed={editor.view === 'preview'}
       onclick={() => (editor.view = 'preview')}
       data-testid="view-preview">Preview</button

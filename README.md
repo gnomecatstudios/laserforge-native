@@ -34,17 +34,16 @@ This is the native app-window edition of Laser Forge. Its [releases and download
 2. Extract the portable ZIP and run its launcher. Laser Forge opens in its own window.
 3. Create a project, import your artwork, and choose **Connect laser**. Use the virtual machine to practise before connecting hardware.
 
-| Platform | Download |
-| --- | --- |
-| Windows x64 | [Portable ZIP](https://github.com/gnomecatstudios/laserforge-native/releases/download/v3.0.15/LaserForge-Portable-windows-x64-v3.0.15.zip) |
-| Linux x64 | [Portable ZIP](https://github.com/gnomecatstudios/laserforge-native/releases/download/v3.0.15/LaserForge-Portable-linux-x64-v3.0.15.zip) |
-| Raspberry Pi OS 64-bit (ARM64) | [Portable ZIP](https://github.com/gnomecatstudios/laserforge-native/releases/download/v3.0.15/LaserForge-Portable-RPi-ARM64-v3.0.15.zip) |
-| Raspberry Pi OS 32-bit (ARMv6+) | [Portable ZIP](https://github.com/gnomecatstudios/laserforge-native/releases/download/v3.0.15/LaserForge-Portable-RPi-ARM32-v3.0.15.zip) |
+| Platform                        | Download                                                                                                                                   |
+| ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| Windows x64                     | [Portable ZIP](https://github.com/gnomecatstudios/laserforge-native/releases/download/v3.0.15/LaserForge-Portable-windows-x64-v3.0.15.zip) |
+| Linux x64                       | [Portable ZIP](https://github.com/gnomecatstudios/laserforge-native/releases/download/v3.0.15/LaserForge-Portable-linux-x64-v3.0.15.zip)   |
+| Raspberry Pi OS 64-bit (ARM64)  | [Portable ZIP](https://github.com/gnomecatstudios/laserforge-native/releases/download/v3.0.15/LaserForge-Portable-RPi-ARM64-v3.0.15.zip)   |
+| Raspberry Pi OS 32-bit (ARMv6+) | [Portable ZIP](https://github.com/gnomecatstudios/laserforge-native/releases/download/v3.0.15/LaserForge-Portable-RPi-ARM32-v3.0.15.zip)   |
 
 See the [portable setup guide](./portable/README.md) for launch instructions, shortcuts, architecture selection, and troubleshooting. Verify downloads with the [SHA-256 checksums](https://github.com/gnomecatstudios/laserforge-native/releases/download/v3.0.15/SHA256SUMS.txt).
 
 The launcher serves the app locally at `http://127.0.0.1:5190/` and stops when you close the app window. Chrome, Edge or Chromium must be installed; the app window uses its engine with a separate Laser Forge profile, so autosaves from earlier browser-tab versions do not carry over (open your saved `.olaser` files instead). Run `LaserForge-Portable --browser-tab` to use a normal browser tab, `--browser <path>` to pick the browser, or `--no-browser` to serve only. For offline text engraving, import the bundled `Fonts/Geist-500.ttf` or your own font through the font picker. Other Google Fonts need an initial download.
-
 
 ### Windows x64
 
@@ -79,6 +78,7 @@ Laser Forge designs, previews and runs jobs on GRBL laser engravers and cutters.
 - **Material presets** for engraving and cutting: LaserPecker's own tables per model, and published diode and CO₂ settings by laser power.
 - **Image tracing** that turns logos, line art and photos into clean vector layers to cut or engrave, with a live preview.
 - **Photo engraving** with Floyd–Steinberg, Atkinson, Jarvis, Stucki, Bayer, threshold and grayscale, previewed live on the bed.
+- **Depth maps for 3D relief engraving** in Depth mode, between Bitmap and Preview: turn a photo's tones into heights, or raise a logo from its outline as domes, bevels or V-carved lettering, with smoothing, a depth curve and terraces. A lit relief preview shows the carving before it burns, and Add to design puts the map over the image on its own Grayscale layer.
 - **Text in any Google Font**, an installed system font or your own TTF, OTF or WOFF files, picked from a searchable list with live previews and burned as clean vector outlines. Bangla, Devanagari, Arabic and other scripts are shaped with HarfBuzz.
 - **Outline tool** that draws one cut line around a selection at any offset: a logo and its key-ring hole get a single outline.
 - **Node editor**: draw paths node by node (B): click for a corner, drag for a Bézier curve, click the first node to close a shape, Backspace to take back a node. Double-click a vector or use N to adjust endpoints and Bézier handles, and unite selected closed shapes. In node mode, click a segment to insert a node; Bézier curves split without changing shape. Enter finishes an open path; Esc cancels.
@@ -220,12 +220,12 @@ to navigate or dismiss the menu. Boolean actions require at least two visible, u
 vector objects with closed, nondegenerate paths. Hover the disabled Boolean entry for
 an explanation. Convert images or text to vectors first; open paths are never closed implicitly.
 
-| Operation | Shortcut | Result |
-| --- | --- | --- |
-| Union | Ctrl+Shift+U | All selected areas combined |
-| Subtract | Ctrl+Shift+D | First-selected object minus all later selections |
-| Intersect | Ctrl+Shift+I | Area shared by every selection |
-| Exclude (XOR) | Ctrl+Shift+X | Areas covered an odd number of times |
+| Operation     | Shortcut     | Result                                           |
+| ------------- | ------------ | ------------------------------------------------ |
+| Union         | Ctrl+Shift+U | All selected areas combined                      |
+| Subtract      | Ctrl+Shift+D | First-selected object minus all later selections |
+| Intersect     | Ctrl+Shift+I | Area shared by every selection                   |
+| Exclude (XOR) | Ctrl+Shift+X | Areas covered an odd number of times             |
 
 Select the subtraction base first, then Shift-select the cutters. The submenu tooltip
 names the base. Every operation preserves the base layer and settings, applies object

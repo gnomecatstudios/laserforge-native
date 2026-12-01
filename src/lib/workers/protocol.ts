@@ -8,7 +8,7 @@ import type {
   MoveList,
   Rect,
 } from 'libopenlaser/cam';
-import type { ColorSelection, EncoderId } from 'libopenlaser/cam';
+import type { ColorSelection, DepthSettings, EncoderId } from 'libopenlaser/cam';
 import type { YAxisMapping } from 'libopenlaser/project';
 import type { ImageSettings, Layer, MachineProfile, Project } from 'libopenlaser/project';
 import type { Vec2 } from 'libopenlaser/geometry';
@@ -127,13 +127,56 @@ export interface InkResult {
   ink: SeparatedPart | null;
 }
 
+/** A depth map of an image, for relief engraving (see `depthMap`). */
+export interface DepthRequest {
+  type: 'depth';
+  id: number;
+  assetId: string;
+  blob: Blob;
+  settings: DepthSettings;
+  /** Placed size in mm: slopes and smoothing are measured on the bed. */
+  widthMm: number;
+  heightMm: number;
+  /**
+   * `preview`: a capped size, with the lit relief beside it. `output`: the full size, as a PNG, for
+   * adding to the design.
+   */
+  purpose: 'preview' | 'output';
+}
+
+export interface DepthResult {
+  width: number;
+  height: number;
+  /** The map as RGBA: white is the surface, black the deepest burn. */
+  rgba: Uint8ClampedArray;
+  /** Previews: the lit relief, RGBA. */
+  relief: Uint8ClampedArray | null;
+  /** The source has transparency, so its opaque part is the subject of a Shape map. */
+  transparent: boolean;
+  /** Output: the map as a PNG. */
+  png: Blob | null;
+}
+
 export type WorkerRequest =
-  CompileRequest | EncodeRequest | ParseGcodeRequest | DitherRequest | SeparateRequest | InkRequest;
+  | CompileRequest
+  | EncodeRequest
+  | ParseGcodeRequest
+  | DitherRequest
+  | SeparateRequest
+  | InkRequest
+  | DepthRequest;
 
 export type WorkerResponse =
   | {
       id: number;
       ok: true;
-      result: CompileResult | EncodeResult | ParseGcodeResult | DitherResult | SeparateResult | InkResult;
+      result:
+        | CompileResult
+        | EncodeResult
+        | ParseGcodeResult
+        | DitherResult
+        | SeparateResult
+        | InkResult
+        | DepthResult;
     }
   | { id: number; ok: false; error: string };
