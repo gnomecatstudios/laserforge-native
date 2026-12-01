@@ -10,6 +10,7 @@
   import CircleHelp from '@lucide/svelte/icons/circle-help';
   import FileCode from '@lucide/svelte/icons/file-code';
   import { openPhoneCapture } from '../phone/phone-capture.svelte';
+  import { openMaterialTest } from '../state/material-test.svelte';
   import Logo from '$lib/ui/Logo.svelte';
   import { formatCombo } from '../lib/keys';
   import { DRAWING_KEYS, UPDATE_KEYS } from '../shortcuts';
@@ -73,6 +74,12 @@
     },
     { label: 'Scan art with phone…', run: () => void openPhoneCapture() },
     { label: 'Convert selected text to paths', run: convertSelectedText, projectOnly: true },
+    {
+      label: 'Material test grid…',
+      run: openMaterialTest,
+      projectOnly: true,
+      testid: 'menu-material-test',
+    },
     'separator',
     {
       label: `${exportLabel}…`,

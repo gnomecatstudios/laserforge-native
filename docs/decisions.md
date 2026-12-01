@@ -481,3 +481,31 @@ operations.
   that starts on it (unselected) draws a box over the traced lines; it would otherwise slide out
   from under them. A plain click selects it, and once selected it drags as usual. Bitmap mode
   shows a note in place of an engraving preview, since a reference never engraves.
+
+## Material test grids
+
+Menu → Material test grid (also on the canvas right-click menu) builds a block of squares that step through two settings, one across
+and one down, with the values engraved along the top and left. `src/app/lib/material-test.ts`
+builds it; `src/app/state/material-test.svelte.ts` holds the dialog's settings and adds it.
+
+- **A layer per square.** Burn settings live on layers and objects have none of their own, so
+  each square gets its own layer, named for its settings (`40% · 3000 mm/min`), and the labels
+  share one fill layer. The squares then preview, frame, estimate, export and run like any other
+  art, and a winning square's layer already holds the settings to copy. Each axis is capped at
+  ten steps, so a test is at most a hundred layers. Layer colors run from amber to dark brown by
+  how hard each square burns (power × passes ÷ speed, ÷ line interval for fills).
+- **Any two of power, speed, passes and line interval.** Line interval is offered only for fill
+  tests on machines with scan settings (not LaserPecker). Steps are spaced in the units the user
+  sees (mm/s, in/min, LaserPecker depth) and rounded there, so labels read 100, 200, 300 rather
+  than 99.99; values that round together appear once. Defaults follow the laser type and speed
+  unit: CO₂ tests start gentler and faster than diode tests, cut tests slower than engraves.
+- **Labels are ordinary text in the default font.** Their outlines are made before the grid is
+  built, so column values centre on their squares, row values right-align beside theirs and the
+  side title turns to read upward. Without the font (offline before it was ever fetched) they
+  are laid out from an estimate and outlined once it loads, like any text; until then they block
+  the job, so a warning offers to remove the label layer and run the squares alone.
+- **One group, one undo step, upright on any home corner.** The grid is laid out Y-up and placed
+  in the middle of the work area with `placeCentered`, which mirrors it on top- or right-homed
+  beds so it reads the right way on screen and on the material. The dialog keeps its settings for
+  the session and starts afresh when the machine's speed unit, laser type or the unit system
+  changes.

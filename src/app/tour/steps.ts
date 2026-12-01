@@ -157,8 +157,9 @@ export const TOUR_STEPS: TourStep[] = [
       { icon: Layers, text: 'Each SVG or DXF color lands on its own layer' },
       { icon: MousePointerClick, text: 'Objects sit under their layer; drag them to another' },
       { icon: BookOpen, text: 'Material presets for engraving and cutting, by laser' },
+      { icon: Grid3x3, text: 'Material test grids burn a square per speed and power, labelled' },
     ],
-    features: ['layers', 'layer-objects', 'material-presets', 'line-mode', 'fill-mode'],
+    features: ['layers', 'layer-objects', 'material-presets', 'material-test', 'line-mode', 'fill-mode'],
   },
   {
     id: 'photos',
