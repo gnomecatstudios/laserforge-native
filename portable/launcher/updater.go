@@ -112,7 +112,10 @@ func readInstallation(root string) (installation, error) {
 	return value, nil
 }
 func updateFetch(url string, limit int64) ([]byte, error) {
-	client := &http.Client{Timeout: 3 * time.Minute, CheckRedirect: func(req *http.Request, via []*http.Request) error {
+	return fetchLimited(url, limit, 3*time.Minute)
+}
+func fetchLimited(url string, limit int64, timeout time.Duration) ([]byte, error) {
+	client := &http.Client{Timeout: timeout, CheckRedirect: func(req *http.Request, via []*http.Request) error {
 		if req.URL.Scheme != "https" || len(via) > 10 {
 			return errors.New("invalid download redirect")
 		}
@@ -179,6 +182,53 @@ func latestVersion() (string, error) {
 		return "", err
 	}
 	return version, nil
+}
+
+// releaseInfo is what the update dialog shows about a release.
+type releaseInfo struct {
+	Version string   `json:"version"`
+	Date    string   `json:"date,omitempty"`
+	Notes   []string `json:"notes,omitempty"`
+}
+
+const maxNotes = 50
+const maxNoteRunes = 300
+
+// releaseNotes reads the date and change list that publishing attaches to each release
+// as release-notes.json. The release text itself is only in the rate-limited API, so
+// this uses the download URL, like SHA256SUMS.txt. Notes are optional: older releases
+// have none, and a missing or invalid file never blocks an update.
+func releaseNotes(version string) releaseInfo {
+	info := releaseInfo{Version: version}
+	data, err := fetchLimited(releaseBase+"/download/v"+version+"/release-notes.json", 64<<10, 5*time.Second)
+	if err != nil {
+		return info
+	}
+	var published struct {
+		Version string   `json:"version"`
+		Date    string   `json:"date"`
+		Notes   []string `json:"notes"`
+	}
+	if json.Unmarshal(data, &published) != nil || published.Version != version {
+		return info
+	}
+	if _, err = time.Parse(time.DateOnly, published.Date); err == nil {
+		info.Date = published.Date
+	}
+	for _, note := range published.Notes {
+		note = strings.Join(strings.Fields(note), " ")
+		if note == "" {
+			continue
+		}
+		if runes := []rune(note); len(runes) > maxNoteRunes {
+			note = string(runes[:maxNoteRunes-1]) + "…"
+		}
+		info.Notes = append(info.Notes, note)
+		if len(info.Notes) == maxNotes {
+			break
+		}
+	}
+	return info
 }
 func packageName(platform, version string) string {
 	short := map[string]string{"raspberry-pi-arm64": "RPi-ARM64", "raspberry-pi-arm32": "RPi-ARM32"}[platform]
@@ -389,8 +439,13 @@ func (u *updateState) handle(w http.ResponseWriter, r *http.Request) {
 			http.Error(w, err.Error(), http.StatusBadGateway)
 			return
 		}
+		// Notes only matter when an update is offered; skip the request otherwise.
+		info := releaseInfo{Version: version}
+		if newer(version, u.installed.Version) {
+			info = releaseNotes(version)
+		}
 		w.Header().Set("Content-Type", "application/json")
-		json.NewEncoder(w).Encode(map[string]string{"version": version})
+		json.NewEncoder(w).Encode(info)
 		return
 	}
 	u.Lock()

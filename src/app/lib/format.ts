@@ -40,3 +40,13 @@ export function relativeTime(iso: string, now = Date.now()): string {
   if (days < 7) return `${days} days ago`;
   return new Date(then).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
 }
+
+/** "2026-12-01" → "December 1, 2026": a calendar day, the same in every time zone. */
+export function calendarDate(day: string): string {
+  return new Date(`${day}T00:00:00Z`).toLocaleDateString('en-US', {
+    year: 'numeric',
+    month: 'long',
+    day: 'numeric',
+    timeZone: 'UTC',
+  });
+}

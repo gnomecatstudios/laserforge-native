@@ -48,6 +48,7 @@ Updates come only from [laserforge-native releases](https://github.com/gnomecats
 
 New native portable packages support **Check for updates → Download update →
 Install and restart** on Windows x64, Linux x64 and Raspberry Pi ARM64/ARM32.
+The update popup shows the new version's release date and what changed.
 Save your project before restarting. Updates wait while a job is running; an
 idle connected laser is disconnected automatically before installing. The native Go
 launcher downloads the matching release, checks its SHA-256 checksum and archive
@@ -196,6 +197,8 @@ The app and launcher are distributed under the repository's MIT license.
 ## Publish an update
 
 Bump the app version in `package.json`, run the required checks, build the app, then rebuild all portable packages. The public release must use the same stable version.
+
+Each release lists the commit subjects since the previous release as its notes and attaches them as `release-notes.json`, which the update popup shows. Write commit subjects for users. Both workflows and the script below do this with `scripts/release_notes.py`.
 
 ```sh
 python3 scripts/publish-downloads.py --packages portable/downloads

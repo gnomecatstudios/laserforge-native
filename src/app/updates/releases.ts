@@ -14,6 +14,41 @@ export interface Release {
   version: string;
   url: string;
   downloads: Partial<Record<Platform, string>>;
+  /** The day it was published, YYYY-MM-DD in UTC, when known. */
+  date?: string;
+  /** What changed, as plain text: release text is never rendered as markup. */
+  notes: string[];
+}
+
+/** Room for a long release, small enough that a malformed one cannot flood the dialog. */
+const MAX_NOTES = 50;
+const MAX_NOTE_LENGTH = 300;
+
+function releaseNotes(lines: unknown[]): string[] {
+  const notes: string[] = [];
+  for (const line of lines) {
+    if (typeof line !== 'string') continue;
+    const note = line.replace(/\s+/g, ' ').trim();
+    if (!note) continue;
+    notes.push(note.length > MAX_NOTE_LENGTH ? note.slice(0, MAX_NOTE_LENGTH - 1) + '…' : note);
+    if (notes.length === MAX_NOTES) break;
+  }
+  return notes;
+}
+
+/** The change list in a release's text: its Markdown bullets (scripts/release_notes.py writes them). */
+export function bodyNotes(body: unknown): string[] {
+  if (typeof body !== 'string') return [];
+  return releaseNotes(body.split(/\r?\n/).map((line) => /^\s*[-*]\s+(.+)$/.exec(line)?.[1]));
+}
+
+/** A real calendar day from a date or timestamp, as YYYY-MM-DD. */
+export function releaseDate(value: unknown): string | undefined {
+  if (typeof value !== 'string') return undefined;
+  const day = /^(\d{4}-\d{2}-\d{2})(?:$|T)/.exec(value)?.[1];
+  if (!day) return undefined;
+  const parsed = new Date(`${day}T00:00:00Z`);
+  return !Number.isNaN(parsed.getTime()) && parsed.toISOString().startsWith(day) ? day : undefined;
 }
 
 export function isPlatform(value: unknown): value is Platform {
@@ -40,13 +75,26 @@ function packagePlatform(platform: Platform): string {
   return platform === 'raspberry-pi-arm64' ? 'RPi-ARM64' : platform === 'raspberry-pi-arm32' ? 'RPi-ARM32' : platform;
 }
 
-/** The release the native launcher found, with this platform's package from its release page. */
-export function nativeRelease(version: string, platform: Platform): Release {
+/**
+ * The release the native launcher found, with this platform's package from its release page
+ * and the date and change list the launcher read from the release's release-notes.json.
+ */
+export function nativeRelease(
+  version: string,
+  platform: Platform,
+  details: { date?: unknown; notes?: unknown } = {},
+): Release {
   if (!versionParts(version)) throw new Error('Invalid release');
   const base = `https://github.com/${DOWNLOAD_REPO}/releases`;
   const tag = `v${version}`;
   const name = `LaserForge-Portable-${packagePlatform(platform)}-${tag}.zip`;
-  return { version, url: `${base}/tag/${tag}`, downloads: { [platform]: `${base}/download/${tag}/${name}` } };
+  return {
+    version,
+    url: `${base}/tag/${tag}`,
+    downloads: { [platform]: `${base}/download/${tag}/${name}` },
+    date: releaseDate(details.date),
+    notes: Array.isArray(details.notes) ? releaseNotes(details.notes) : [],
+  };
 }
 
 /** Only stable releases and exact package URLs from our public downloads repository. */
@@ -92,7 +140,13 @@ export function parseRelease(value: unknown): Release {
     }
   }
   if (!Object.keys(downloads).length) throw new Error('No portable downloads');
-  return { version: tag.slice(1), url: `${base}/tag/${tag}`, downloads };
+  return {
+    version: tag.slice(1),
+    url: `${base}/tag/${tag}`,
+    downloads,
+    date: releaseDate(data.published_at),
+    notes: bodyNotes(data.body),
+  };
 }
 
 export async function fetchRelease(): Promise<Release> {

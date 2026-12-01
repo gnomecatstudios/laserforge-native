@@ -9,6 +9,8 @@ function release(version = '3.1.0') {
     html_url: `${repo}/tag/v${version}`,
     draft: false,
     prerelease: false,
+    published_at: '2026-12-01T18:22:31Z',
+    body: `## What's new\n\n- Trace references by hand\n- Faster previews\n\n**Full Changelog**: ${repo}`,
     assets: ['linux-x64', 'windows-x64', 'raspberry-pi-arm64', 'raspberry-pi-arm32'].map((p) => ({
       name: `LaserForge-Portable-${p}.zip`,
       state: 'uploaded',
@@ -34,6 +36,9 @@ test('portable startup offers the exact platform, Later closes, About can reopen
   await expect(page).toHaveTitle(/Laser Forge/);
   const popup = page.getByTestId('update-dialog');
   await expect(popup).toContainText('Update available');
+  const info = popup.getByRole('region', { name: 'What’s new in 3.1.0' });
+  await expect(info).toContainText('Released December 1, 2026');
+  await expect(info.getByRole('listitem')).toHaveText(['Trace references by hand', 'Faster previews']);
   await expect(popup.getByLabel('Your platform')).toHaveValue('raspberry-pi-arm64');
   await expect(popup.getByRole('link', { name: 'Download update', exact: true })).toHaveAttribute(
     'href',
@@ -66,6 +71,19 @@ test('portable startup offers the exact platform, Later closes, About can reopen
   expect((await downloaded).suggestedFilename()).toBe('LaserForge-Portable-windows-x64.zip');
   await expect(page).toHaveURL(/#\/about$/);
   expect(errors).toEqual([]);
+});
+
+test('releases without notes show no empty release section', async ({ page }) => {
+  await portable(page);
+  await page.route(api, (r) => {
+    const { body: _body, published_at: _date, ...older } = release();
+    return r.fulfill({ json: older });
+  });
+  await page.goto('/');
+  const popup = page.getByTestId('update-dialog');
+  await expect(popup).toContainText('Laser Forge 3.1.0 is ready to download.');
+  await expect(popup.getByRole('region')).toHaveCount(0);
+  await expect(popup.getByRole('link', { name: 'Release notes and installation instructions' })).toBeVisible();
 });
 
 test('current version has no automatic popup; manual check confirms it', async ({ page }) => {
@@ -142,11 +160,16 @@ test('native launcher checks for updates while GitHub rate-limits its API', asyn
     if (r.request().method() === 'GET') return r.fulfill({ json: { token: 't', status: 'idle' } });
     expect(new URL(r.request().url()).searchParams.get('action')).toBe('check');
     expect(r.request().headers()['x-laserforge-update']).toBe('t');
-    return latest ? r.fulfill({ json: { version: latest } }) : r.fulfill({ status: 502, body: 'offline' });
+    return latest
+      ? r.fulfill({ json: { version: latest, date: '2026-11-30', notes: ['Steadier tracing', '<b>Plain</b> text'] } })
+      : r.fulfill({ status: 502, body: 'offline' });
   });
   await page.goto('/');
   const popup = page.getByTestId('update-dialog');
   await expect(popup).toContainText('Laser Forge 3.1.0 is ready to download.');
+  const info = popup.getByRole('region', { name: 'What’s new in 3.1.0' });
+  await expect(info).toContainText('Released November 30, 2026');
+  await expect(info.getByRole('listitem')).toHaveText(['Steadier tracing', '<b>Plain</b> text']);
   await expect(popup.getByRole('button', { name: 'Download update' })).toBeEnabled();
   await expect(popup.getByRole('link', { name: 'Release notes and installation instructions' })).toHaveAttribute(
     'href',

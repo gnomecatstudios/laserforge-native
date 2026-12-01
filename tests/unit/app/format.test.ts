@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { coord, count, distance, duration, relativeTime } from '$app/lib/format';
+import { calendarDate, coord, count, distance, duration, relativeTime } from '$app/lib/format';
 
 describe('format', () => {
   it('formats coordinates and counts', () => {
@@ -11,6 +11,11 @@ describe('format', () => {
     expect(duration(45)).toBe('45 s');
     expect(duration(700)).toBe('11 min 40 s');
     expect(duration(7500)).toBe('2 h 05 min');
+  });
+
+  it('formats calendar days the same in every time zone', () => {
+    expect(calendarDate('2026-12-01')).toBe('December 1, 2026');
+    expect(calendarDate('2027-01-31')).toBe('January 31, 2027');
   });
 
   it('formats distances', () => {

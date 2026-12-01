@@ -106,13 +106,16 @@ async function fetchNativeRelease(): Promise<Release> {
     method: 'POST',
     headers: { 'X-LaserForge-Update': nativeToken },
     cache: 'no-store',
-    signal: AbortSignal.timeout(20_000),
+    // The launcher reads the release (15 s at most), then its notes (5 s at most).
+    signal: AbortSignal.timeout(25_000),
   });
   if (!response.ok) throw new Error(`Update check failed (${response.status})`);
   const data: unknown = await response.json();
   if (!data || typeof data !== 'object' || !('version' in data) || typeof data.version !== 'string')
     throw new Error('Invalid updater response');
-  return nativeRelease(data.version, updates.platform);
+  // Launchers before release notes send only the version.
+  const details = data as { date?: unknown; notes?: unknown };
+  return nativeRelease(data.version, updates.platform, { date: details.date, notes: details.notes });
 }
 
 /** Reload once the updated launcher serves: each launcher issues a fresh update token. */

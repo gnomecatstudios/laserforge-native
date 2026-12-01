@@ -14,6 +14,8 @@ import tempfile
 import time
 import zipfile
 
+import release_notes
+
 ROOT = Path(__file__).resolve().parents[1]
 REPO = 'gnomecatstudios/laserforge-native'  # native app releases only
 PLATFORMS = ['windows-x64', 'linux-x64', 'raspberry-pi-arm64', 'raspberry-pi-arm32']
@@ -83,21 +85,23 @@ def main():
         checksums = Path(folder) / 'SHA256SUMS.txt'
         checksums.write_text(''.join(f'{hashlib.sha256(p.read_bytes()).hexdigest()}  {p.name}\n'
                                     for p in files), newline='\n')
-        notes = Path(folder) / 'notes.md'
-        notes.write_text(
-            f'Laser Forge {version}\n\n'
-            'Includes the update download popup. Portable builds check on startup; '
-            'About and the project menu offer Check for updates. The popup waits until '
-            'the laser is disconnected. The Python update launcher downloads releases in the '
-            'background and applies them before the next launch. Native launchers continue to use manual updates.\n\n'
-            f'[Platform installation instructions](https://github.com/{REPO}#installation)\n\n'
-            'Existing installations need one manual download to get the update popup. '
-            'Save your project and close the app and launcher before replacing them.\n\n'
-            'Unsigned builds. Windows and Raspberry Pi packages are cross-compiled; '
-            'native execution and physical laser hardware have not been tested.\n')
+        # The update dialog shows the change list: from the release text in browser
+        # editions, from release-notes.json in native launchers.
+        try:
+            previous = json.loads(gh('api', f'repos/{REPO}/releases/latest'))['tag_name']
+        except subprocess.CalledProcessError:
+            previous = ''  # the first release
+        # Without --target, the release tags the default branch's head.
+        subjects = release_notes.commit_subjects(REPO, previous, repo['default_branch']) if previous else []
+        notes, notes_asset = release_notes.write_notes(Path(folder), version, previous, subjects)
+        with notes.open('a', encoding='utf-8', newline='\n') as text:
+            text.write(
+                f'\n[Platform installation instructions](https://github.com/{REPO}#installation)\n\n'
+                'Unsigned builds. Windows and Raspberry Pi packages are cross-compiled; '
+                'native execution and physical laser hardware have not been tested.\n')
         gh('release', 'create', f'v{version}', '--repo', REPO, '--draft',
            '--title', f'Laser Forge {version}', '--notes-file', str(notes),
-           *map(str, files), str(checksums))
+           *map(str, files), str(checksums), str(notes_asset))
         gh('release', 'edit', f'v{version}', '--repo', REPO, '--draft=false', '--latest')
     print(f'https://github.com/{REPO}/releases/tag/v{version}')
 

@@ -2,6 +2,7 @@
   import Dialog from '$lib/ui/Dialog.svelte';
   import Logo from '$lib/ui/Logo.svelte';
   import { APP_VERSION } from '$lib/config/app';
+  import { calendarDate } from '../lib/format';
   import { ui } from '../state/ui.svelte';
   import { DOWNLOADS_URL, PLATFORMS, type Platform } from './releases';
   import { checkForUpdates, laserBusy, runNativeUpdate, updates } from './updates.svelte';
@@ -36,6 +37,23 @@
     <button class="btn" onclick={() => void checkForUpdates()}>Try again</button>
   {:else if updates.available && updates.release}
     <p>Laser Forge {updates.release.version} is ready to download.</p>
+    {#if updates.release.date || updates.release.notes.length}
+      <section class="release" aria-labelledby="update-release-title">
+        <h3 id="update-release-title">What’s new in {updates.release.version}</h3>
+        {#if updates.release.date}
+          <p class="released">
+            Released <time datetime={updates.release.date}>{calendarDate(updates.release.date)}</time>
+          </p>
+        {/if}
+        {#if updates.release.notes.length}
+          <ul>
+            {#each updates.release.notes as note, i (i)}
+              <li>{note}</li>
+            {/each}
+          </ul>
+        {/if}
+      </section>
+    {/if}
     {#if !updates.native}
       <label for="update-platform">Your platform</label>
       <select id="update-platform" bind:value={updates.platform}>
@@ -127,6 +145,33 @@
     border: 1px solid var(--ol-border);
     border-radius: var(--ol-radius-md);
     background: var(--ol-surface-2);
+  }
+  .release {
+    margin: 12px 0;
+    padding: 10px 12px;
+    border: 1px solid var(--ol-border);
+    border-radius: var(--ol-radius-md);
+    background: var(--ol-surface-2);
+  }
+  h3 {
+    margin: 0;
+    font-size: var(--ol-fs-md);
+    font-weight: 600;
+  }
+  .released {
+    margin: 2px 0 0;
+    font-size: var(--ol-fs-sm);
+  }
+  ul {
+    max-height: 180px;
+    margin: 8px 0 0;
+    padding-left: 18px;
+    overflow-y: auto;
+    line-height: 1.45;
+    color: var(--ol-text-2);
+  }
+  li + li {
+    margin-top: 4px;
   }
   .notes {
     color: var(--ol-text-2);

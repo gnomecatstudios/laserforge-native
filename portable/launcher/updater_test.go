@@ -241,8 +241,15 @@ func TestLatestReleaseRedirect(t *testing.T) {
 	}
 }
 func TestUpdateCheckAction(t *testing.T) {
-	fakeReleases(t, func() (int, string) { return 302, releaseBase + "/tag/v1.2.3" }, func(string) []byte { return nil })
-	u := &updateState{Status: "idle", Token: "secret", root: t.TempDir()}
+	notesRequests := 0
+	fakeReleases(t, func() (int, string) { return 302, releaseBase + "/tag/v1.2.3" }, func(name string) []byte {
+		if name != "release-notes.json" {
+			return nil
+		}
+		notesRequests++
+		return []byte(`{"version":"1.2.3","date":"2026-12-01","notes":["Trace references by hand","Faster previews"]}`)
+	})
+	u := &updateState{Status: "idle", Token: "secret", root: t.TempDir(), installed: installation{nativePlatform(), "1.0.0"}}
 	check := func(token string) *httptest.ResponseRecorder {
 		req := httptest.NewRequest("POST", "http://127.0.0.1:5190/api/portable-update?action=check", nil)
 		req.Header.Set("Origin", "http://127.0.0.1:5190")
@@ -255,11 +262,61 @@ func TestUpdateCheckAction(t *testing.T) {
 		t.Fatalf("unauthorized check got %d", response.Code)
 	}
 	response := check("secret")
-	var result map[string]string
-	if response.Code != 200 || json.Unmarshal(response.Body.Bytes(), &result) != nil || result["version"] != "1.2.3" {
+	var result releaseInfo
+	if response.Code != 200 || json.Unmarshal(response.Body.Bytes(), &result) != nil || result.Version != "1.2.3" {
 		t.Fatalf("check got %d %s", response.Code, response.Body)
+	}
+	if result.Date != "2026-12-01" || strings.Join(result.Notes, "|") != "Trace references by hand|Faster previews" {
+		t.Fatalf("release notes missing: %s", response.Body)
 	}
 	if u.Status != "idle" {
 		t.Fatal("check changed the update state")
+	}
+	// An installation that is already current is not offered the update, so it skips the notes.
+	u.installed.Version = "1.2.3"
+	requests := notesRequests
+	response = check("secret")
+	if response.Code != 200 || strings.TrimSpace(response.Body.String()) != `{"version":"1.2.3"}` || notesRequests != requests {
+		t.Fatalf("current check got %d %s after %d notes requests", response.Code, response.Body, notesRequests-requests)
+	}
+}
+func TestReleaseNotes(t *testing.T) {
+	var body []byte
+	fakeReleases(t, func() (int, string) { return 302, releaseBase + "/tag/v1.2.3" }, func(name string) []byte {
+		if name == "release-notes.json" {
+			return body
+		}
+		return nil
+	})
+	long := strings.Repeat("é", maxNoteRunes+20)
+	many := make([]string, maxNotes+5)
+	for i := range many {
+		many[i] = fmt.Sprintf("Change %d", i)
+	}
+	manyJSON, _ := json.Marshal(map[string]any{"version": "1.2.3", "notes": many})
+	for _, test := range []struct {
+		name, body, date string
+		notes            []string
+	}{
+		{"valid", `{"version":"1.2.3","date":"2026-12-01","notes":["  Trace   references\n by hand ",""," ","Faster previews"]}`, "2026-12-01", []string{"Trace references by hand", "Faster previews"}},
+		{"older release without notes", "", "", nil},
+		{"another release's notes", `{"version":"1.2.2","date":"2026-12-01","notes":["Old"]}`, "", nil},
+		{"not JSON", `<html>`, "", nil},
+		{"notes that are not text", `{"version":"1.2.3","notes":[1,2]}`, "", nil},
+		{"impossible date", `{"version":"1.2.3","date":"2026-13-45","notes":["Kept"]}`, "", []string{"Kept"}},
+		{"timestamp instead of a day", `{"version":"1.2.3","date":"2026-12-01T10:00:00Z"}`, "", nil},
+		{"long note", `{"version":"1.2.3","notes":["` + long + `"]}`, "", []string{string([]rune(long)[:maxNoteRunes-1]) + "…"}},
+		{"too many notes", string(manyJSON), "", many[:maxNotes]},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			body = nil
+			if test.body != "" {
+				body = []byte(test.body)
+			}
+			info := releaseNotes("1.2.3")
+			if info.Version != "1.2.3" || info.Date != test.date || strings.Join(info.Notes, "\n") != strings.Join(test.notes, "\n") || len(info.Notes) != len(test.notes) {
+				t.Fatalf("got %+v", info)
+			}
+		})
 	}
 }

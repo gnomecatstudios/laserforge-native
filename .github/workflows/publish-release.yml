@@ -19,5 +19,9 @@ jobs:
             test -f "portable/downloads/LaserForge-Portable-$target-v$version.zip" \
               || { echo "Missing $target ZIP for v$version"; exit 1; }
           done
+          previous=$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name 2>/dev/null || true)
+          python3 scripts/release_notes.py --version "$version" --previous "$previous" \
+            --head "$GITHUB_SHA" --repo "$GITHUB_REPOSITORY" --out "$RUNNER_TEMP/release-notes"
           gh release create "v$version" portable/downloads/*.zip portable/downloads/SHA256SUMS.txt \
-            --target "$GITHUB_SHA" --title "Laser Forge v$version" --generate-notes
+            "$RUNNER_TEMP/release-notes/release-notes.json" \
+            --target "$GITHUB_SHA" --title "Laser Forge v$version" --notes-file "$RUNNER_TEMP/release-notes/release-notes.md"
