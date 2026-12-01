@@ -12,6 +12,7 @@
   import ConnectSetupDialog from './ConnectSetupDialog.svelte';
   import PhoneCaptureDialog from './PhoneCaptureDialog.svelte';
   import ImageLayerDialog from './ImageLayerDialog.svelte';
+  import MaterialTestDialog from './MaterialTestDialog.svelte';
 </script>
 
 <ErrorBoundary name="Import" compact><VectorImportDialog /></ErrorBoundary>
@@ -26,3 +27,4 @@
 <ErrorBoundary name="Connection setup" compact><ConnectSetupDialog /></ErrorBoundary>
 <ErrorBoundary name="Phone scan" compact><PhoneCaptureDialog /></ErrorBoundary>
 <ErrorBoundary name="Image layer" compact><ImageLayerDialog /></ErrorBoundary>
+<ErrorBoundary name="Material test" compact><MaterialTestDialog /></ErrorBoundary>

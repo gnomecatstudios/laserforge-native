@@ -77,6 +77,7 @@ Laser Forge designs, previews and runs jobs on GRBL laser engravers and cutters.
 - **Import art**: SVG and DXF at their real size, PNG, JPEG, WebP, AVIF, BMP and GIF. Drag files anywhere onto the app.
 - **Layers** in line, fill and image modes, with speed, power, passes, kerf offset, fill angle, cross-hatch and overscan.
 - **Material presets** for engraving and cutting: LaserPecker's own tables per model, and published diode and CO₂ settings by laser power.
+- **Material test grids** that burn a labelled square for every mix of two settings (power, speed, passes or line interval), to find the right ones for a new material.
 - **Image tracing** that turns logos, line art and photos into clean vector layers to cut or engrave, with a live preview.
 - **Photo engraving** with Floyd–Steinberg, Atkinson, Jarvis, Stucki, Bayer, threshold and grayscale, previewed live on the bed.
 - **Text in any Google Font**, an installed system font or your own TTF, OTF or WOFF files, picked from a searchable list with live previews and burned as clean vector outlines. Bangla, Devanagari, Arabic and other scripts are shaped with HarfBuzz.
