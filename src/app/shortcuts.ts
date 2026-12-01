@@ -100,6 +100,14 @@ export const SHORTCUTS: Shortcut[] = [
     when: () => designing() && editor.tool === 'pen',
     run: () => pen.finish(),
   },
+  {
+    keys: ['Backspace', 'Delete'],
+    label: 'Remove the last drawn node',
+    group: 'Tools',
+    // Ahead of Delete selection: while a path is being drawn, these only take back nodes.
+    when: () => designing() && editor.tool === 'pen' && pen.nodes.length > 0,
+    run: () => pen.removeLast(),
+  },
   { keys: ['N'], label: 'Nodes tool', group: 'Tools', when: designing, run: () => (editor.tool = 'node') },
   { keys: ['B'], label: 'Draw path', group: 'Tools', when: designing, run: () => (editor.tool = 'pen') },
   {
@@ -267,6 +275,14 @@ export const SHORTCUTS: Shortcut[] = [
     run: () => actions.nudge(0, -10),
   },
   {
+    // After Stop the job, which always wins. Esc again leaves the pen (and tracing).
+    keys: ['Escape'],
+    label: 'Cancel the drawn path',
+    group: 'Tools',
+    when: () => designing() && editor.tool === 'pen' && pen.nodes.length > 0,
+    run: () => pen.cancel(),
+  },
+  {
     keys: ['Escape'],
     label: 'Clear selection',
     group: 'Edit',
@@ -277,7 +293,8 @@ export const SHORTCUTS: Shortcut[] = [
         editor.exitGroup();
         return;
       }
-      pen.points = [];
+      pen.cancel();
+      pen.stopTracing();
       editor.clearSelection();
       canvas.measure = null;
       editor.tool = 'select';

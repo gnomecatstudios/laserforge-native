@@ -2,7 +2,7 @@
 import { multiply, translation } from 'libopenlaser/geometry';
 import type { Mat2D, PathData, Rect, Vec2 } from 'libopenlaser/geometry';
 import type { ImageObject, Layer, Project, SceneObject, TextObject } from 'libopenlaser/project';
-import { textPlaceholderSize, type OutlinedObject } from 'libopenlaser/project';
+import { isReference, textPlaceholderSize, type OutlinedObject } from 'libopenlaser/project';
 import { inkOn } from './ink';
 import { bedToScreen, bedToScreenMatrix, niceStep, type BedFrame, type View } from './viewport';
 import { fromLength, type UnitSystem } from '../lib/units';
@@ -122,6 +122,14 @@ export interface ImageLook {
   caption: string;
 }
 
+/**
+ * Objects in the order they are drawn: reference images first, under everything else, so lines
+ * traced over them stay on top whatever the stacking order. The rest keep their z-order.
+ */
+export function drawOrder<T extends SceneObject>(objects: readonly T[]): T[] {
+  return [...objects.filter(isReference), ...objects.filter((o) => !isReference(o))];
+}
+
 export function drawObjects(
   ctx: CanvasRenderingContext2D,
   project: Project,
@@ -134,7 +142,7 @@ export function drawObjects(
 ): void {
   const layers = new Map(project.layers.map((l) => [l.id, l]));
   const toScreen = bedToScreenMatrix(view, bed);
-  for (const object of project.objects) {
+  for (const object of drawOrder(project.objects)) {
     const layer = layers.get(object.layerId);
     if (!object.visible || !layer || !layer.visible || object.id === skip) continue;
     const ink = inkOn(layer.color, palette.bed);
@@ -177,7 +185,7 @@ export function drawJobGhost(
   ctx.lineWidth = 1;
   for (const object of project.objects) {
     const layer = layers.get(object.layerId);
-    if (!object.visible || !layer?.output) continue;
+    if (!object.visible || !layer?.output || isReference(object)) continue;
     const ink = inkOn(layer.color, palette.bed);
     if ((object.kind === 'vector' || object.kind === 'text') && object.paths.length) {
       const path = screenPath(
@@ -261,10 +269,13 @@ function drawImageObject(
 ): void {
   // Bitmap rows run top-down; object space is Y-up with the image's top edge at y = height.
   const m = multiply(toScreen, multiply(object.transform, [1, 0, 0, -1, 0, object.height]));
+  const reference = object.reference;
   ctx.save();
   ctx.setTransform(ctx.getTransform().multiply(toDOMMatrix(m)));
   if (look.bitmap) {
-    ctx.imageSmoothingEnabled = false;
+    // Engraving previews keep their dots crisp; a reference is the photo itself, faded to trace over.
+    ctx.imageSmoothingEnabled = reference !== undefined;
+    if (reference) ctx.globalAlpha = reference.opacity;
     ctx.drawImage(look.bitmap, 0, 0, object.width, object.height);
   }
   ctx.restore();
@@ -278,8 +289,10 @@ function drawImageObject(
   ctx.beginPath();
   corners.forEach((p, i) => (i === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y)));
   ctx.closePath();
-  ctx.setLineDash([4, 3]);
-  ctx.strokeStyle = layer.color ? inkOn(layer.color, palette.bed) : palette.photo;
+  // A reference's frame is in the dim text color: it belongs to no burn color.
+  const edge = reference ? palette.textDim : layer.color ? inkOn(layer.color, palette.bed) : palette.photo;
+  ctx.setLineDash(reference ? [2, 4] : [4, 3]);
+  ctx.strokeStyle = edge;
   ctx.lineWidth = 1;
   ctx.stroke();
   ctx.setLineDash([]);
@@ -287,7 +300,7 @@ function drawImageObject(
   const bottom = corners.reduce((a, b) => (b.y > a.y ? b : a));
   const left = Math.min(...corners.map((c) => c.x));
   ctx.font = '500 10px "Geist Mono", ui-monospace, monospace';
-  ctx.fillStyle = inkOn(layer.color, palette.bed);
+  ctx.fillStyle = reference ? palette.textDim : inkOn(layer.color, palette.bed);
   ctx.fillText(look.caption, left, bottom.y + 14);
 }
 

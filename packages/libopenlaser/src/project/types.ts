@@ -145,6 +145,16 @@ export interface ImageObject extends BaseObject {
   /** mm, in object space before transform. */
   width: number;
   height: number;
+  /**
+   * Set on a reference image: a photo or sketch shown faded on the bed to trace over by hand. It
+   * is never burned, framed or printed, whatever layer it is on (see `project/reference.ts`).
+   */
+  reference?: ReferenceImage;
+}
+
+export interface ReferenceImage {
+  /** How strongly it shows on the bed, 0.1–1. */
+  opacity: number;
 }
 
 export type TextAlign = 'left' | 'center' | 'right';

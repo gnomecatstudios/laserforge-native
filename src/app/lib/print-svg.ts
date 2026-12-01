@@ -5,6 +5,7 @@
  */
 import { multiply, translation, unionRect } from 'libopenlaser/geometry';
 import type { Rect } from 'libopenlaser/geometry';
+import { isReference } from 'libopenlaser/project';
 import type { Asset, MachineProfile, Project } from 'libopenlaser/project';
 import { escapeXml, hullBounds, objectToDisplay, pathsToSvgD } from './svg-paths';
 
@@ -26,7 +27,10 @@ export function designPrintSvg(
 ): PrintSvg | null {
   const bed = { width: profile.bedWidth, height: profile.bedHeight, originCorner: profile.originCorner };
   const layers = new Map(project.layers.map((l) => [l.id, l]));
-  const visible = project.objects.filter((o) => o.visible && layers.get(o.layerId)?.visible !== false);
+  // Reference images are for tracing over; the template shows what burns.
+  const visible = project.objects.filter(
+    (o) => o.visible && !isReference(o) && layers.get(o.layerId)?.visible !== false,
+  );
   if (visible.some((o) => o.kind === 'text' && o.outlineDirty)) return null;
   let bounds: Rect | null = null;
   for (const o of visible) {

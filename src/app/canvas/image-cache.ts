@@ -31,12 +31,14 @@ export class ImageLooks {
   constructor(private readonly invalidate: () => void) {}
 
   look(object: ImageObject, layer: Layer, asset: Asset | undefined): ImageLook {
+    if (!asset) return { bitmap: null, caption: `${object.name} · missing image` };
+    // A reference shows the photo itself, to trace over; it never burns, so it has no preview.
+    if (object.reference) return { bitmap: this.rawBitmap(asset), caption: `${object.name} · reference` };
     const settings = layer.image ?? DEFAULT_IMAGE_SETTINGS;
     const caption =
       layer.mode === 'image'
         ? `${object.name} · ${ALGORITHM_NAMES[settings.algorithm] ?? settings.algorithm} · ${settings.dpi} dpi`
         : `${object.name} · move to an image layer`;
-    if (!asset) return { bitmap: null, caption: `${object.name} · missing image` };
     if (layer.mode !== 'image') return { bitmap: this.rawBitmap(asset), caption };
 
     // Rounded size keeps tiny drag jitters from recomputing the preview.

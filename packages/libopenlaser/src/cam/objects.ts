@@ -3,14 +3,16 @@ import { DEFAULT_TOLERANCE } from '../geometry/bezier';
 import { transformRect, unionRect } from '../geometry/mat2d';
 import { pathsBounds } from '../geometry/path';
 import type { Rect } from '../geometry/types';
+import { burnsInJob } from '../project/reference';
 import type { Layer, Project, SceneObject } from '../project/types';
 
 /**
- * Objects of a layer that go into the job: matching layerId and `visible`. Layer `visible` is a
- * display toggle only; `output` alone decides whether a layer is part of the job.
+ * Objects of a layer that go into the job: matching layerId, `visible`, and not a reference image
+ * (those are only for tracing over). Layer `visible` is a display toggle only; `output` alone
+ * decides whether a layer is part of the job.
  */
 export function layerJobObjects(project: Project, layer: Layer): SceneObject[] {
-  return project.objects.filter((o) => o.layerId === layer.id && o.visible);
+  return project.objects.filter((o) => o.layerId === layer.id && burnsInJob(o));
 }
 
 export function outputLayers(project: Project): Layer[] {

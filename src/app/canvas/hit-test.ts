@@ -2,7 +2,7 @@
 import { apply, invert } from 'libopenlaser/geometry';
 import type { Vec2 } from 'libopenlaser/geometry';
 import type { Project, SceneObject } from 'libopenlaser/project';
-import { screenPath } from './scene-render';
+import { drawOrder, screenPath } from './scene-render';
 import { textPlaceholderSize } from 'libopenlaser/project';
 import { boundsOfPoints } from 'libopenlaser/geometry';
 import type { PathData, Rect } from 'libopenlaser/geometry';
@@ -29,7 +29,8 @@ export function hitObject(
 ): SceneObject | null {
   const layers = new Map(project.layers.map((l) => [l.id, l]));
   const dpr = window.devicePixelRatio || 1;
-  const candidates = project.objects
+  // Topmost first, in the order they are drawn: reference images sit under everything.
+  const candidates = drawOrder(project.objects)
     .filter((o) => o.visible && !o.locked && layers.get(o.layerId)?.visible)
     .reverse();
   ctx.save();

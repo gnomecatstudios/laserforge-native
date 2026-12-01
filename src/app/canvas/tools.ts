@@ -82,7 +82,14 @@ export function cursorFor(state: {
   if (state.drag === 'pan') return 'grabbing';
   if (state.panning) return 'grab';
   if (state.tool === 'text') return 'text';
-  if (state.tool === 'rect' || state.tool === 'ellipse' || state.tool === 'shape' || state.tool === 'measure')
+  // The pen too: nodes go exactly where the crosshair is, which tracing by hand needs.
+  if (
+    state.tool === 'rect' ||
+    state.tool === 'ellipse' ||
+    state.tool === 'shape' ||
+    state.tool === 'measure' ||
+    state.tool === 'pen'
+  )
     return 'crosshair';
   if (state.handle) return HANDLE_CURSORS[state.handle];
   return state.drag === 'move' ? 'move' : 'default';

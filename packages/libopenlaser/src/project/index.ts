@@ -16,6 +16,7 @@ export * from './migrations';
 export * from './operations';
 export * from './orientation';
 export * from './outline';
+export * from './reference';
 export * from './serialize';
 export * from './shapes';
 export * from './materials';

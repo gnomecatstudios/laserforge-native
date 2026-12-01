@@ -1,12 +1,22 @@
 <script lang="ts">
   import TriangleAlert from '@lucide/svelte/icons/triangle-alert';
-  import { bringOnBed, outsideBed } from 'libopenlaser/project';
+  import { bringOnBed, isReference, outsideBed } from 'libopenlaser/project';
   import { editor } from '../state/editor.svelte';
   import { currentBed } from '../state/work-area';
   import { zoomToSelection } from '../actions';
 
-  /** Says when art reaches past the work area: it would burn off the material or not at all. */
-  const outside = $derived(editor.project ? outsideBed(editor.project.objects, currentBed()) : []);
+  /**
+   * Says when art reaches past the work area: it would burn off the material or not at all.
+   * Reference images never burn, so they may hang over the edge.
+   */
+  const outside = $derived(
+    editor.project
+      ? outsideBed(
+          editor.project.objects.filter((o) => !isReference(o)),
+          currentBed(),
+        )
+      : [],
+  );
 
   function show() {
     editor.select(outside.map((o) => o.id));

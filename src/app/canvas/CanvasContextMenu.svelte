@@ -19,6 +19,10 @@
   import Spline from '@lucide/svelte/icons/spline';
   import SquircleDashed from '@lucide/svelte/icons/squircle-dashed';
   import SlidersHorizontal from '@lucide/svelte/icons/sliders-horizontal';
+  import PenTool from '@lucide/svelte/icons/pen-tool';
+  import ImageOff from '@lucide/svelte/icons/image-off';
+  import ImageIcon from '@lucide/svelte/icons/image';
+  import { engraveReference, traceByHand, useAsReference } from '../reference-actions';
   import { ui } from '../state/ui.svelte';
   import { editor } from '../state/editor.svelte';
   import * as actions from '../edit-actions';
@@ -149,6 +153,33 @@
             >{formatCombo('Enter')}</span
           >
         </ContextMenu.Item>
+        <ContextMenu.Item
+          class="ol-menu-item"
+          disabled={loneImage.locked && !loneImage.reference}
+          onSelect={() => later(() => traceByHand(id))}
+          data-testid="menu-trace-by-hand"
+        >
+          <PenTool size={15} /><span>Trace by Hand</span>
+        </ContextMenu.Item>
+        {#if loneImage.reference}
+          <ContextMenu.Item
+            class="ol-menu-item"
+            disabled={loneImage.locked}
+            onSelect={() => engraveReference(id)}
+            data-testid="menu-engrave-reference"
+          >
+            <ImageIcon size={15} /><span>Remove Reference Tag</span>
+          </ContextMenu.Item>
+        {:else}
+          <ContextMenu.Item
+            class="ol-menu-item"
+            disabled={loneImage.locked}
+            onSelect={() => useAsReference(id)}
+            data-testid="menu-use-as-reference"
+          >
+            <ImageOff size={15} /><span>Use as Reference</span>
+          </ContextMenu.Item>
+        {/if}
         <ContextMenu.Separator class="ol-menu-sep" />
       {/if}
       {#each edits as edit (edit.label)}

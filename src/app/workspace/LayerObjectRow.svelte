@@ -5,7 +5,7 @@
   import VectorSquare from '@lucide/svelte/icons/vector-square';
   import TriangleAlert from '@lucide/svelte/icons/triangle-alert';
   import Type from '@lucide/svelte/icons/type';
-  import { layerAccepts } from 'libopenlaser/project';
+  import { isReference, layerAccepts } from 'libopenlaser/project';
   import { updateObject } from 'libopenlaser/project';
   import type { Layer, SceneObject } from 'libopenlaser/project';
   import { editor } from '../state/editor.svelte';
@@ -15,7 +15,9 @@
   let { object, layer, drag }: { object: SceneObject; layer: Layer; drag: LayerDragState } = $props();
 
   const selected = $derived(editor.selection.has(object.id));
-  const fits = $derived(layerAccepts(layer.mode, object.kind));
+  /** A reference never burns, so the layer it sits on doesn't matter. */
+  const reference = $derived(isReference(object));
+  const fits = $derived(reference || layerAccepts(layer.mode, object.kind));
   const Icon = $derived(object.kind === 'image' ? Image : object.kind === 'text' ? Type : VectorSquare);
 
   function select(e: MouseEvent | KeyboardEvent) {
@@ -53,6 +55,13 @@
 >
   <span class="kind" aria-hidden="true"><Icon size={15} /></span>
   <span class="name">{object.name}</span>
+  {#if reference}
+    <span
+      class="badge"
+      title="Reference image: shown to trace over, never burned"
+      data-testid="reference-badge">Reference</span
+    >
+  {/if}
   {#if !fits}
     <span
       class="warn"
@@ -125,6 +134,15 @@
   .warn {
     display: flex;
     color: var(--ol-hold);
+  }
+
+  .badge {
+    padding: 1px 6px;
+    border: 1px solid var(--ol-border-strong);
+    border-radius: 999px;
+    color: var(--ol-text-dim);
+    font-size: var(--ol-fs-xs);
+    white-space: nowrap;
   }
 
   /* Keeps its space so the row never reflows under the pointer. */

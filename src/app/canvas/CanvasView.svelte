@@ -54,6 +54,7 @@
   import { editableVectors, nodeSelection } from '../state/nodes.svelte';
   import PenOverlay from './PenOverlay.svelte';
   import { pen } from '../state/pen.svelte';
+  import { canClose, HANDLE_MIN_PX, type PenNode } from './pen-path';
   import CanvasContextMenu from './CanvasContextMenu.svelte';
   import BedWarning from './BedWarning.svelte';
   import ErrorBoundary from '$lib/ui/ErrorBoundary.svelte';
@@ -104,6 +105,8 @@
         nodes?: { clearOnClick: boolean };
       }
     | { kind: 'shape'; shape: DrawnShape; start: Vec2; current: Vec2 }
+    /** Pen: dragging out the handle of the node just placed, or of the first node when closing. */
+    | { kind: 'pen'; start: Vec2; closing: PenNode | null }
     | { kind: 'measure' };
 
   let drag = $state.raw<Drag | null>(null);
@@ -339,14 +342,15 @@
       return;
     }
     if (editor.tool === 'pen') {
-      const first = pen.points[0];
-      if (
+      // A click places a corner; a drag pulls out a curve handle. On the first node, it closes.
+      const first = pen.nodes[0];
+      const closing =
         first &&
-        pen.points.length >= 3 &&
-        Math.hypot(first.x - bedPoint.x, first.y - bedPoint.y) * canvas.view.zoom < 10
-      )
-        pen.finish(true);
-      else pen.add(bedPoint);
+        canClose(pen.nodes) &&
+        Math.hypot(first.point.x - bedPoint.x, first.point.y - bedPoint.y) * canvas.view.zoom < 10;
+      if (!closing) pen.add(bedPoint);
+      pen.shaping = true;
+      drag = { kind: 'pen', start: screen, closing: closing ? first : null };
       return;
     }
     if (editor.tool === 'node') {
@@ -507,6 +511,14 @@
       case 'shape':
         drag = { ...d, current: event.shiftKey ? square(d.start, bedPoint) : bedPoint };
         break;
+      case 'pen': {
+        // Back within a few pixels of where the drag began, the node is a corner again.
+        const handle =
+          Math.hypot(screen.x - d.start.x, screen.y - d.start.y) >= HANDLE_MIN_PX ? bedPoint : null;
+        if (d.closing) pen.shapeFirst(handle ?? d.closing.out ?? null);
+        else pen.shapeLast(handle);
+        break;
+      }
       case 'measure':
         if (canvas.measure) canvas.measure = { from: canvas.measure.from, to: bedPoint };
         break;
@@ -524,6 +536,11 @@
     guides = [];
     if (el.hasPointerCapture(event.pointerId)) el.releasePointerCapture(event.pointerId);
     if (!d) return;
+    if (d.kind === 'pen') {
+      pen.shaping = false;
+      if (d.closing) pen.finish(true);
+      return;
+    }
     if (d.kind === 'move' || d.kind === 'scale' || d.kind === 'rotate') editor.sealHistory();
     if (d.kind === 'marquee' && d.nodes) {
       const box = normalizeRect(d.start, d.current);

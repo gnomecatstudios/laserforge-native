@@ -450,3 +450,28 @@ background layers.
   button under the original. They only change how the original is drawn, never the project or the
   engraving, so they are not saved in the file. The Highlight/Selection/Rest switch sits beside
   them, under the image it changes, rather than among the separation settings.
+
+## Reference images and tracing by hand
+
+A reference image is a photo or sketch kept on the bed only as a guide to redraw by hand with
+the pen. `ImageObject.reference` (`{ opacity }`) marks it; `project/reference.ts` holds the
+operations.
+
+- **The object field decides, wherever the image sits.** `layerJobObjects` drops references, so
+  G-code, Ruida `.rd`, LaserPecker jobs and job bounds all leave them out from one place. Framing a
+  selection, the print template, the job ghost, the job summary's layer count and the off-bed
+  warning skip them too. A reference on a line layer is not flagged as misplaced.
+- **Tagging also moves it to a Reference layer with output off.** The panel then groups the
+  references and shows they don't burn. It also keeps older app versions, which ignore the
+  field, from engraving them, so the optional field needs no schema bump. New art never lands on
+  that layer (`Editor.layerFor` skips it). Untagging moves the image to the first image layer
+  with output on (or a new one) and removes the Reference layer once it is empty.
+- **Drawn as the photo, under everything.** The canvas shows the source image smoothed at the
+  reference's opacity, with no dither preview, and draws references before all other objects
+  whatever their z-order, so traced lines stay on top. Hit testing follows the same order.
+- **The pen places corner and curve nodes.** A click is a corner; a drag pulls out a smooth
+  node's outgoing handle, with the incoming one mirrored. A straight close stays implicit, as
+  before; a curved close gets an explicit segment ending exactly on the start, which the node
+  editor already treats as closed. Backspace takes back the last node and Esc drops the path
+  (Stop the job still wins Esc). In tracing mode the pen stays out after each shape, with nothing
+  selected, until Esc or another tool.

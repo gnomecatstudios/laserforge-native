@@ -21,6 +21,7 @@ import FileCode from '@lucide/svelte/icons/file-code';
 import Image from '@lucide/svelte/icons/image';
 import ScanQrCode from '@lucide/svelte/icons/scan-qr-code';
 import WandSparkles from '@lucide/svelte/icons/wand-sparkles';
+import PenTool from '@lucide/svelte/icons/pen-tool';
 import MousePointerClick from '@lucide/svelte/icons/mouse-pointer-click';
 import Spline from '@lucide/svelte/icons/spline';
 import PaintBucket from '@lucide/svelte/icons/paint-bucket';
@@ -169,8 +170,17 @@ export const TOUR_STEPS: TourStep[] = [
       { icon: SunMedium, text: 'Brightness, contrast, gamma and invert' },
       { icon: ArrowLeftRight, text: 'Rotate images freely; bidirectional scanning with overscan' },
       { icon: WandSparkles, text: 'Trace logos and photos into clean vectors to cut or engrave' },
+      { icon: PenTool, text: 'Tag a photo as a reference and trace it by hand, node by node' },
     ],
-    features: ['image-mode', 'dithering', 'image-adjustments', 'image-trace', 'rotated-images'],
+    features: [
+      'image-mode',
+      'dithering',
+      'image-adjustments',
+      'image-trace',
+      'reference-images',
+      'hand-tracing',
+      'rotated-images',
+    ],
   },
   {
     id: 'text-shapes',

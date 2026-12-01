@@ -5,7 +5,13 @@
 import { groupLeaves, pruneGroups, syncGroupFrames, addNewObjectsToScope } from 'libopenlaser/project';
 import { syncLinkedText } from '../lib/linked-text';
 import type { MoveList } from 'libopenlaser/cam';
-import { defaultLayer, LAYER_PALETTE, MODE_COLORS, nextLayerName } from 'libopenlaser/project';
+import {
+  defaultLayer,
+  LAYER_PALETTE,
+  MODE_COLORS,
+  nextLayerName,
+  referenceLayer,
+} from 'libopenlaser/project';
 import { createProject } from 'libopenlaser/project';
 import { History } from 'libopenlaser/project';
 import { makeId } from 'libopenlaser/project';
@@ -248,15 +254,16 @@ export class Editor {
   /**
    * The layer new art of this mode goes on: the active layer when it fits, else the first such
    * layer, else a new one. A new layer is returned uncommitted, so it is added in the same step as
-   * its objects and one undo removes both.
+   * its objects and one undo removes both. The reference layer is never picked: its output is off.
    */
   layerFor(mode: LayerMode): { id: Id; created: Layer | null } {
     const project = this.project;
     if (!project) throw new Error('No project is open.');
-    const active = this.activeLayer;
+    const references = referenceLayer(project)?.id;
+    const active = this.activeLayer?.id === references ? null : this.activeLayer;
     if (active && (active.mode === mode || (mode !== 'image' && active.mode !== 'image')))
       return { id: active.id, created: null };
-    const existing = project.layers.find((l) => l.mode === mode);
+    const existing = project.layers.find((l) => l.mode === mode && l.id !== references);
     if (existing) return { id: existing.id, created: null };
     const layer = this.makeLayer(mode);
     return { id: layer.id, created: layer };
@@ -267,7 +274,8 @@ export class Editor {
    * starts from the engraving settings of the last image layer, if there is one.
    */
   newImageLayer(name?: string): Layer {
-    const last = this.project?.layers.findLast((l) => l.mode === 'image');
+    const references = this.project ? referenceLayer(this.project)?.id : undefined;
+    const last = this.project?.layers.findLast((l) => l.mode === 'image' && l.id !== references);
     const layer = last ? { ...this.layerLike(last), visible: true, output: true } : this.makeLayer('image');
     return name?.trim() ? { ...layer, name: name.trim() } : layer;
   }

@@ -3,8 +3,11 @@
   import { sections } from '../state/sections.svelte';
   import SlidersHorizontal from '@lucide/svelte/icons/sliders-horizontal';
   import Split from '@lucide/svelte/icons/split';
+  import PenTool from '@lucide/svelte/icons/pen-tool';
   import { toast } from '$lib/ui/toasts.svelte';
+  import Toggle from '$lib/ui/Toggle.svelte';
   import { editor } from '../state/editor.svelte';
+  import { engraveReference, setReferenceStrength, traceByHand, useAsReference } from '../reference-actions';
   import type { ImageObject } from 'libopenlaser/project';
 
   let { object }: { object: ImageObject } = $props();
@@ -13,7 +16,10 @@
   // Engraving settings (dithering, line density, tone) belong to the layer and are edited in the
   // Layers panel above. What depends on this one image is shown here.
   const layer = $derived(editor.project?.layers.find((l) => l.id === object.layerId) ?? null);
-  const engraved = $derived(layer?.mode === 'image');
+  /** Set while the image is a reference: shown faded to trace over, never burned. */
+  const reference = $derived(object.reference ?? null);
+  const percent = $derived(reference ? Math.round(reference.opacity * 100) : 0);
+  const engraved = $derived(layer?.mode === 'image' && !reference);
 
   /** Images on this image's layer: its engraving settings are theirs too. */
   const sharing = $derived(
@@ -44,6 +50,47 @@
     <span class="muted file" title={asset}>{asset}</span>
   </div>
   {#if sections.isOpen('inspector')}
+    <Toggle
+      label="Reference image"
+      checked={reference !== null}
+      disabled={object.locked}
+      hint="Show it faded on the bed to trace over by hand. A reference image never burns."
+      testid="image-reference"
+      onchange={(on) => (on ? useAsReference(object.id) : engraveReference(object.id))}
+    />
+    {#if reference}
+      <p class="muted note" data-testid="reference-note">
+        Never burns, frames or prints. Trace over it with the pen; the lines you draw burn on their own layer.
+      </p>
+      <label class="strength">
+        <span>Opacity</span>
+        <input
+          type="range"
+          min="10"
+          max="100"
+          step="5"
+          value={percent}
+          aria-label="Reference image opacity"
+          data-testid="reference-opacity"
+          disabled={object.locked}
+          oninput={(e) => setReferenceStrength(object.id, Number(e.currentTarget.value) / 100)}
+          onchange={() => editor.sealHistory()}
+        />
+        <span class="mono value">{percent}%</span>
+      </label>
+    {/if}
+    <button
+      type="button"
+      class="btn"
+      disabled={object.locked && !reference}
+      onclick={() => traceByHand(object.id)}
+      title={reference
+        ? 'Draw over it node by node with the pen: click for corners, drag for curves'
+        : 'Makes it a reference image, then draw over it node by node with the pen'}
+      data-testid="trace-by-hand"
+    >
+      <PenTool size={15} />Trace by hand
+    </button>
     {#if engraved && layer && sharing > 1}
       <div class="shared" data-testid="image-shared-layer">
         <p class="muted note">
@@ -110,5 +157,23 @@
 
   .note.warn {
     color: var(--ol-hold);
+  }
+
+  .strength {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: var(--ol-fs-sm);
+    color: var(--ol-text-2);
+  }
+
+  .strength input {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .value {
+    min-width: 4ch;
+    text-align: right;
   }
 </style>

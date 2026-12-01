@@ -6,6 +6,7 @@
 import type { MoveList, Rect } from 'libopenlaser/cam';
 import { apply, boundsOfPoints, convexHull, flattenPaths, type Vec2 } from 'libopenlaser/geometry';
 import { buildFrameGcode, buildOutlineFrameGcode } from 'libopenlaser/machine';
+import { burnsInJob, isReference } from 'libopenlaser/project';
 import type { Id, MachineProfile, Project, SceneObject, YAxisMapping } from 'libopenlaser/project';
 import type { FrameShape } from '$lib/storage/preferences';
 
@@ -42,6 +43,11 @@ export function planFrame(
   if (selection) {
     const coords = selectionCoords(selection.project, selection.ids, job.offset);
     if (!coords.length) {
+      const picked = selection.project.objects.filter((o) => selection.ids.has(o.id));
+      if (picked.length && picked.every(isReference))
+        return {
+          error: 'Reference images never burn. Select the art traced from it, or frame the whole job.',
+        };
       return { error: 'Nothing selected burns. Turn on output for its layer, or frame the whole job.' };
     }
     return { lines: frameLines(coords, shape, profile, job.yAxis), wholeJob: false };
@@ -75,13 +81,14 @@ function frameLines(
 /**
  * Bed points (interleaved x,y) of the selected objects that burn, moved by the job's offset so they
  * land where the job puts them. Vector and text objects give their flattened outlines, images their
- * four corners. Hidden objects and objects on layers with output off are left out, as in the job.
+ * four corners. Hidden objects, reference images and objects on layers with output off are left
+ * out, as in the job.
  */
 export function selectionCoords(project: Project, ids: ReadonlySet<Id>, offset: Vec2): number[] {
   const output = new Set(project.layers.filter((l) => l.output).map((l) => l.id));
   const coords: number[] = [];
   for (const object of project.objects) {
-    if (!ids.has(object.id) || !object.visible || !output.has(object.layerId)) continue;
+    if (!ids.has(object.id) || !burnsInJob(object) || !output.has(object.layerId)) continue;
     for (const p of objectPoints(object)) coords.push(p.x + offset.x, p.y + offset.y);
   }
   return coords;

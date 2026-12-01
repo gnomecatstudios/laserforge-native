@@ -1,5 +1,6 @@
 /** What the pre-flight dialog tells you about the job you are about to burn. */
 import type { MoveList, Rect } from 'libopenlaser/cam';
+import { burnsInJob } from 'libopenlaser/project';
 import type { Project } from 'libopenlaser/project';
 
 export interface JobSummary {
@@ -45,8 +46,9 @@ export function jobSummary(
     estimatedSeconds: job.stats?.estimatedSeconds ?? null,
     maxPower: peakPower(job.moves),
     layers: project
-      ? project.layers.filter((l) => l.output && project.objects.some((o) => o.layerId === l.id && o.visible))
-          .length
+      ? project.layers.filter(
+          (l) => l.output && project.objects.some((o) => o.layerId === l.id && burnsInJob(o)),
+        ).length
       : null,
     lines: job.lines.length,
   };
