@@ -484,7 +484,7 @@ operations.
 
 ## Material test grids
 
-Menu → Material test grid builds a block of squares that step through two settings, one across
+Menu → Material test grid (also on the canvas right-click menu) builds a block of squares that step through two settings, one across
 and one down, with the values engraved along the top and left. `src/app/lib/material-test.ts`
 builds it; `src/app/state/material-test.svelte.ts` holds the dialog's settings and adds it.
 

@@ -112,3 +112,26 @@ test('without the label font, the labels can be removed so the squares still run
   await expect(page.getByTestId('preview-lines')).toBeVisible();
   await expect(page.getByTestId('preview-bar').locator('.warn.blocking')).toHaveCount(0);
 });
+
+test('the right-click menu opens the material test too, with or without a selection', async ({ page }) => {
+  await newProject(page);
+  const box = (await page.getByTestId('bed-canvas').boundingBox())!;
+  await page.mouse.click(box.x + box.width * 0.8, box.y + box.height * 0.8, { button: 'right' });
+  await page.getByTestId('menu-canvas-material-test').click();
+  const dialog = page.getByTestId('material-test-dialog');
+  await expect(dialog).toBeVisible();
+  // The dialog keeps focus once the menu has closed, so Escape closes it.
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
+
+  await page.getByTestId('tool-rect').click();
+  await page.mouse.move(box.x + box.width * 0.4, box.y + box.height * 0.4);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width * 0.5, box.y + box.height * 0.5, { steps: 6 });
+  await page.mouse.up();
+  await page.mouse.click(box.x + box.width * 0.45, box.y + box.height * 0.45, { button: 'right' });
+  await page.getByTestId('menu-canvas-material-test').click();
+  await expect(dialog).toBeVisible();
+  await dialog.getByTestId('test-create').click();
+  await expect(page.getByTestId('layer-row')).toHaveCount(27);
+});
