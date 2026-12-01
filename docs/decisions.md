@@ -474,4 +474,10 @@ operations.
   before; a curved close gets an explicit segment ending exactly on the start, which the node
   editor already treats as closed. Backspace takes back the last node and Esc drops the path
   (Stop the job still wins Esc). In tracing mode the pen stays out after each shape, with nothing
-  selected, until Esc or another tool.
+  selected, until Esc or another tool. A double-click ends an open path and never opens what is
+  under it (the reference, which would end the tracing); pressing the last node again adds no
+  duplicate and keeps its handle. Only Select and Nodes open things on a double-click.
+- **The reference is the background in Select.** A box selection never picks it up, and a drag
+  that starts on it (unselected) draws a box over the traced lines; it would otherwise slide out
+  from under them. A plain click selects it, and once selected it drags as usual. Bitmap mode
+  shows a note in place of an engraving preview, since a reference never engraves.

@@ -273,7 +273,11 @@
         {#if compare === 'split'}
           <figure class="pane material">
             <div class="art">
-              {#if layer?.mode === 'image'}
+              {#if current.reference}
+                <p class="note" data-testid="bitmap-reference-note">
+                  A reference image never engraves. Turn off Reference image in Design to engrave it.
+                </p>
+              {:else if layer?.mode === 'image'}
                 <canvas
                   bind:this={canvas}
                   aria-label="Processed {current.name}"
@@ -284,7 +288,11 @@
                 <p class="note">Processing applies on an Image layer.</p>
               {/if}
             </div>
-            <figcaption><span class="caption">Processed · as engraved</span></figcaption>
+            <figcaption>
+              <span class="caption"
+                >{current.reference ? 'Reference · not engraved' : 'Processed · as engraved'}</span
+              >
+            </figcaption>
           </figure>
         {:else if compare === 'trace'}
           <figure class="pane">

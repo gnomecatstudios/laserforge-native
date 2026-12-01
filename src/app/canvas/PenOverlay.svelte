@@ -43,8 +43,8 @@
   </svg>
   <p data-testid="pen-hint">
     {#if tracing}<strong>Tracing {tracing}.</strong>{/if}
-    Click for a corner, drag for a curve, click the first node to close. Enter ends an open path, Backspace takes
-    back a node, Esc cancels{tracing ? '; Esc again stops tracing' : ''}.
+    Click for a corner, drag for a curve, click the first node to close. Enter or a double-click ends an open path,
+    Backspace takes back a node, Esc cancels{tracing ? '; Esc again stops tracing' : ''}.
   </p>
 {/if}
 

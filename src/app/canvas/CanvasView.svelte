@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { groupLeaves } from 'libopenlaser/project';
+  import { groupLeaves, isReference } from 'libopenlaser/project';
   import { currentBed } from '../state/work-area';
   import { onMount, untrack } from 'svelte';
   import Minus from '@lucide/svelte/icons/minus';
@@ -103,10 +103,16 @@
         additive: boolean;
         /** Node tool: the box picks path nodes; a plain click with `clearOnClick` deselects. */
         nodes?: { clearOnClick: boolean };
+        /** A reference image under the press: a plain click selects it, a drag boxes what is over it. */
+        pick?: Id;
       }
     | { kind: 'shape'; shape: DrawnShape; start: Vec2; current: Vec2 }
-    /** Pen: dragging out the handle of the node just placed, or of the first node when closing. */
-    | { kind: 'pen'; start: Vec2; closing: PenNode | null }
+    /**
+     * Pen: dragging out a handle. `target` is the node placed by this press (the last one), the
+     * last node pressed again, or the first node when closing on it. `original` is that node as it
+     * was before the press, restored while the drag stays within a few pixels.
+     */
+    | { kind: 'pen'; start: Vec2; target: 'first' | 'last'; original: PenNode | null; closing: boolean }
     | { kind: 'measure' };
 
   let drag = $state.raw<Drag | null>(null);
@@ -343,14 +349,22 @@
     }
     if (editor.tool === 'pen') {
       // A click places a corner; a drag pulls out a curve handle. On the first node, it closes.
+      const px = (node: PenNode | undefined) =>
+        node ? Math.hypot(node.point.x - bedPoint.x, node.point.y - bedPoint.y) * canvas.view.zoom : Infinity;
       const first = pen.nodes[0];
-      const closing =
-        first &&
-        canClose(pen.nodes) &&
-        Math.hypot(first.point.x - bedPoint.x, first.point.y - bedPoint.y) * canvas.view.zoom < 10;
-      if (!closing) pen.add(bedPoint);
+      const last = pen.nodes.at(-1);
+      const closing = canClose(pen.nodes) && px(first) < 10;
+      // Pressing the last node again (the second click of a double-click, say) adds no duplicate.
+      const again = !closing && px(last) < HANDLE_MIN_PX;
+      if (!closing && !again) pen.add(bedPoint);
       pen.shaping = true;
-      drag = { kind: 'pen', start: screen, closing: closing ? first : null };
+      drag = {
+        kind: 'pen',
+        start: screen,
+        target: closing ? 'first' : 'last',
+        original: closing ? first : again ? last! : null,
+        closing,
+      };
       return;
     }
     if (editor.tool === 'node') {
@@ -434,6 +448,14 @@
         return;
       }
     }
+    // A reference photo is the background being traced: a drag across it boxes the lines over it
+    // (it would otherwise slide out from under them), and a plain click selects it. Once selected,
+    // it drags like anything else.
+    if (hit && isReference(hit) && !editor.selection.has(hit.id)) {
+      if (!event.shiftKey) editor.clearSelection();
+      drag = { kind: 'marquee', start: screen, current: screen, additive: event.shiftKey, pick: hit.id };
+      return;
+    }
     if (hit) {
       if (event.shiftKey) editor.select([hit.id], 'toggle');
       else if (!editor.selection.has(hit.id)) editor.select([hit.id]);
@@ -512,10 +534,11 @@
         drag = { ...d, current: event.shiftKey ? square(d.start, bedPoint) : bedPoint };
         break;
       case 'pen': {
-        // Back within a few pixels of where the drag began, the node is a corner again.
-        const handle =
-          Math.hypot(screen.x - d.start.x, screen.y - d.start.y) >= HANDLE_MIN_PX ? bedPoint : null;
-        if (d.closing) pen.shapeFirst(handle ?? d.closing.out ?? null);
+        // Back within a few pixels of where the drag began, the node is as it was before the
+        // press: a corner when it was just placed, its old handle when it was pressed again.
+        const far = Math.hypot(screen.x - d.start.x, screen.y - d.start.y) >= HANDLE_MIN_PX;
+        const handle = far ? bedPoint : (d.original?.out ?? null);
+        if (d.target === 'first') pen.shapeFirst(handle);
         else pen.shapeLast(handle);
         break;
       }
@@ -566,7 +589,10 @@
     }
     if (d.kind === 'marquee') {
       const box = normalizeRect(d.start, d.current);
-      if (box.maxX - box.minX < 3 && box.maxY - box.minY < 3) return;
+      if (box.maxX - box.minX < 3 && box.maxY - box.minY < 3) {
+        if (d.pick) editor.select([d.pick], d.additive ? 'toggle' : 'replace');
+        return;
+      }
       if (editor.project)
         editor.select(marqueeHits(editor.project, canvas.view, bed, box), d.additive ? 'add' : 'replace');
     }
@@ -586,6 +612,16 @@
   }
   function ondblclick(event: MouseEvent) {
     if (!designing) return;
+    if (editor.tool === 'pen') {
+      // Ends the open path. Its second click added no node; a lone node left by it (after closing
+      // a shape on its first node, say) goes. Never opens what is underneath, such as the
+      // reference being traced, which would end the tracing.
+      if (pen.nodes.length < 2) pen.cancel();
+      else pen.finish();
+      return;
+    }
+    // Only Select and Nodes open what was double-clicked; drawing tools keep drawing.
+    if (editor.tool !== 'select' && editor.tool !== 'node') return;
     const hit = hitAt(local(event));
     if (hit && !editor.inScope(hit.id)) {
       editor.exitGroup();

@@ -8,6 +8,7 @@
   import Toggle from '$lib/ui/Toggle.svelte';
   import { editor } from '../state/editor.svelte';
   import { engraveReference, setReferenceStrength, traceByHand, useAsReference } from '../reference-actions';
+  import { clampReferenceOpacity } from 'libopenlaser/project';
   import type { ImageObject } from 'libopenlaser/project';
 
   let { object }: { object: ImageObject } = $props();
@@ -18,7 +19,7 @@
   const layer = $derived(editor.project?.layers.find((l) => l.id === object.layerId) ?? null);
   /** Set while the image is a reference: shown faded to trace over, never burned. */
   const reference = $derived(object.reference ?? null);
-  const percent = $derived(reference ? Math.round(reference.opacity * 100) : 0);
+  const percent = $derived(reference ? Math.round(clampReferenceOpacity(reference.opacity) * 100) : 0);
   const engraved = $derived(layer?.mode === 'image' && !reference);
 
   /** Images on this image's layer: its engraving settings are theirs too. */

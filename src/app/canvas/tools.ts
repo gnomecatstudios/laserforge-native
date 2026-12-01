@@ -1,7 +1,7 @@
 /** Pure pieces of the canvas tools, kept out of the component so they can be tested. */
 import { translation } from 'libopenlaser/geometry';
 import type { Rect } from 'libopenlaser/geometry';
-import { ellipsePath, rectanglePath } from 'libopenlaser/project';
+import { ellipsePath, isReference, rectanglePath } from 'libopenlaser/project';
 import { defaultParams, isShapeKind, shapeDef, shapePaths } from 'libopenlaser/shapes';
 import type { Id, Project, VectorObject } from 'libopenlaser/project';
 import type { Tool } from '../state/editor.svelte';
@@ -50,10 +50,13 @@ export function shapeObject(
   };
 }
 
-/** Objects whose bounds touch a screen-space marquee. */
+/**
+ * Objects whose bounds touch a screen-space marquee. Reference images are left out: they are the
+ * background a box is drawn over, to pick the lines traced on them.
+ */
 export function marqueeHits(project: Project, view: View, bed: BedFrame, box: Rect): Id[] {
   return project.objects
-    .filter((o) => o.visible && !o.locked)
+    .filter((o) => o.visible && !o.locked && !isReference(o))
     .filter((o) => {
       const b = boundsOf([o]);
       return b ? rectsIntersect(bedRectToScreen(view, bed, b), box) : false;

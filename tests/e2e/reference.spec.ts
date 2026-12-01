@@ -94,3 +94,69 @@ test('the reference tag comes off from the context menu, and the image burns aga
   await page.getByTestId('view-preview').click();
   await expect(page.getByTestId('preview-bar')).not.toContainText('Nothing to burn', { timeout: 15_000 });
 });
+
+test('a double-click ends the traced path without leaving the tracing', async ({ page }) => {
+  await newProject(page);
+  await importFile(page, 'portrait.png');
+  await page.getByTestId('zoom-to-item').click();
+  await page.getByTestId('trace-by-hand').click();
+  const at = await bed(page);
+  let p = at(0.4, 0.4);
+  await page.mouse.click(p.x, p.y);
+  // The reference is under the pointer: a double-click must not open it in Bitmap mode.
+  p = at(0.5, 0.45);
+  await page.mouse.dblclick(p.x, p.y);
+  await expect(page.getByTestId('view-design')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByTestId('pen-hint')).toContainText('Tracing portrait.png');
+  await expect(page.getByTestId('status-bar')).toContainText('2 objects');
+  // Its second click added no duplicate node: the path has two.
+  await page.keyboard.press('Escape');
+  await page.getByTestId('object-row').filter({ hasText: 'Traced path' }).click();
+  await page.keyboard.press('n');
+  await expect(page.getByTestId('path-node')).toHaveCount(2);
+});
+
+test('a box over the reference picks the traced lines and leaves the photo in place', async ({ page }) => {
+  await newProject(page);
+  await importFile(page, 'portrait.png');
+  await page.getByTestId('zoom-to-item').click();
+  // The selection bar's first field is X.
+  const fieldX = async () =>
+    (await page.getByTestId('selection-bar').locator('input').first().inputValue()).trim();
+  const before = await fieldX();
+  await page.getByTestId('trace-by-hand').click();
+  const at = await bed(page);
+  for (const [px, py] of [
+    [0.45, 0.45],
+    [0.55, 0.45],
+    [0.5, 0.55],
+    [0.45, 0.45],
+  ]) {
+    const p = at(px, py);
+    await page.mouse.click(p.x, p.y);
+  }
+  await page.keyboard.press('Escape');
+
+  // Starting on the photo, a drag draws a box: it selects the traced shape and moves nothing.
+  let p = at(0.4, 0.4);
+  await page.mouse.move(p.x, p.y);
+  await page.mouse.down();
+  p = at(0.6, 0.6);
+  await page.mouse.move(p.x, p.y, { steps: 8 });
+  await page.mouse.up();
+  const rows = page.getByTestId('object-row');
+  await expect(rows.filter({ hasText: 'Traced shape' })).toHaveAttribute('aria-selected', 'true');
+  await expect(rows.filter({ hasText: 'portrait.png' })).toHaveAttribute('aria-selected', 'false');
+
+  // A plain click on the photo selects it, where it was; then it drags like anything else.
+  p = at(0.3, 0.3);
+  await page.mouse.click(p.x, p.y);
+  await expect(rows.filter({ hasText: 'portrait.png' })).toHaveAttribute('aria-selected', 'true');
+  expect(await fieldX()).toBe(before);
+  await page.mouse.move(p.x, p.y);
+  await page.mouse.down();
+  p = at(0.35, 0.3);
+  await page.mouse.move(p.x, p.y, { steps: 4 });
+  await page.mouse.up();
+  expect(await fieldX()).not.toBe(before);
+});

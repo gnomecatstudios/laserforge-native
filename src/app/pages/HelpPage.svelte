@@ -81,8 +81,8 @@
         'Line density sets dots per inch. 254 dpi is 0.1 mm per line, a good start for diode lasers.',
         'Grayscale maps brightness to power between Min power and Power.',
         'Rotate images using the angle field or canvas handle. Engraving scanlines follow the image angle.',
-        'Turn on Reference image in the Image section (or right-click → Use as Reference) to keep a photo or sketch only as a guide. It shows faded under your art, with its own opacity, and moves to a Reference layer. It never burns, frames or prints.',
-        'Trace by hand draws over a reference with the pen: click for a corner node, drag for a curve, click the first node to close, Enter to end an open path, Backspace to take back a node. The pen stays out for the next outline; Esc cancels a path, and Esc again stops tracing. Hold Space and drag to pan, and use the mouse wheel to zoom in on detail.',
+        'Turn on Reference image in the Image section (or right-click → Use as Reference) to keep a photo or sketch only as a guide. It shows faded under your art, with its own opacity, and moves to a Reference layer. It never burns, frames or prints. On the bed it is the background: a drag across it draws a selection box around the lines traced over it, and a click selects the reference itself, after which it drags like anything else.',
+        'Trace by hand draws over a reference with the pen: click for a corner node, drag for a curve, click the first node to close, Enter or a double-click to end an open path, Backspace to take back a node. The pen stays out for the next outline; Esc cancels a path, and Esc again stops tracing. Hold Space and drag to pan, and use the mouse wheel to zoom in on detail.',
       ],
     },
     {

@@ -2,7 +2,12 @@
 import { multiply, translation } from 'libopenlaser/geometry';
 import type { Mat2D, PathData, Rect, Vec2 } from 'libopenlaser/geometry';
 import type { ImageObject, Layer, Project, SceneObject, TextObject } from 'libopenlaser/project';
-import { isReference, textPlaceholderSize, type OutlinedObject } from 'libopenlaser/project';
+import {
+  clampReferenceOpacity,
+  isReference,
+  textPlaceholderSize,
+  type OutlinedObject,
+} from 'libopenlaser/project';
 import { inkOn } from './ink';
 import { bedToScreen, bedToScreenMatrix, niceStep, type BedFrame, type View } from './viewport';
 import { fromLength, type UnitSystem } from '../lib/units';
@@ -275,7 +280,7 @@ function drawImageObject(
   if (look.bitmap) {
     // Engraving previews keep their dots crisp; a reference is the photo itself, faded to trace over.
     ctx.imageSmoothingEnabled = reference !== undefined;
-    if (reference) ctx.globalAlpha = reference.opacity;
+    if (reference) ctx.globalAlpha = clampReferenceOpacity(reference.opacity);
     ctx.drawImage(look.bitmap, 0, 0, object.width, object.height);
   }
   ctx.restore();
