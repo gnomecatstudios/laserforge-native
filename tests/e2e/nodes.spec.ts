@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { newProject, prepare, dragOnCanvas } from './helpers';
+import { newProject, prepare, dragOnCanvas, importFile } from './helpers';
 test.beforeEach(async ({ page }) => prepare(page));
 test('draws a closed path, moves a node, undoes and unites shapes', async ({ page }) => {
   await newProject(page);
@@ -87,16 +87,19 @@ test('selecting a node and pressing Delete removes only that node', async ({ pag
     .first()
     .click({ modifiers: ['Alt'] });
   await expect(page.getByTestId('path-node')).toHaveCount(2);
+  // A path cannot keep a single node: removing one of its last two removes the path, and with
+  // it the object that has no other path.
   await page
     .getByTestId('path-node')
     .first()
     .click({ modifiers: ['Alt'] });
-  await expect(page.getByTestId('path-node')).toHaveCount(2);
+  await expect(page.getByTestId('path-node')).toHaveCount(0);
+  await expect(page.getByTestId('status-bar')).toContainText('0 objects');
   await page.keyboard.press('ControlOrMeta+z');
-  await expect(page.getByTestId('path-node')).toHaveCount(3);
+  await expect(page.getByTestId('status-bar')).toContainText('1 object');
 });
 
-test('Delete in the node tool never removes the whole object', async ({ page }) => {
+test('Delete in the node tool with no nodes picked never removes the object', async ({ page }) => {
   await newProject(page);
   await page.getByTestId('tool-rect').click();
   await dragOnCanvas(page, [0.4, 0.4], [0.6, 0.6]);
@@ -168,4 +171,56 @@ test('Shift+click adds and removes picked nodes; a click on empty bed deselects'
   await expect(nodes).toHaveCount(5);
   await page.mouse.click(box.x + box.width * 0.8, box.y + box.height * 0.8);
   await expect(page.getByTestId('status-bar')).not.toContainText('selected');
+});
+
+/** A square with a small four-node speck inside it, as one object, open in the node tool. */
+async function squareWithSpeck(page: Page) {
+  await newProject(page);
+  await importFile(page, 'speck.svg');
+  await page.getByTestId('vector-import-confirm').click();
+  await expect(page.getByTestId('status-bar')).toContainText('1 object');
+  await page.keyboard.press('ControlOrMeta+a');
+  await page.keyboard.press('n');
+  const nodes = page.getByTestId('path-node');
+  await expect(nodes).toHaveCount(8);
+  const centres = await Promise.all(
+    (await nodes.all()).map(async (node) => {
+      const b = (await node.boundingBox())!;
+      return { x: b.x + b.width / 2, y: b.y + b.height / 2 };
+    }),
+  );
+  return { nodes, centres };
+}
+
+async function dragBox(page: Page, points: { x: number; y: number }[], margin: number) {
+  const xs = points.map((p) => p.x);
+  const ys = points.map((p) => p.y);
+  await page.mouse.move(Math.min(...xs) - margin, Math.min(...ys) - margin);
+  await page.mouse.down();
+  await page.mouse.move(Math.max(...xs) + margin, Math.max(...ys) + margin, { steps: 6 });
+  await page.mouse.up();
+}
+
+test('box-picking every node of a small inner path and pressing Delete removes it', async ({ page }) => {
+  const { nodes, centres } = await squareWithSpeck(page);
+  // The speck is the inner path: its four nodes sit inside the square's corners.
+  await dragBox(page, centres.slice(4), 10);
+  await expect(picked(page)).toHaveCount(4);
+  await page.keyboard.press('Delete');
+  await expect(nodes).toHaveCount(4);
+  await expect(picked(page)).toHaveCount(0);
+  await expect(page.getByTestId('status-bar')).toContainText('1 object');
+  await page.keyboard.press('ControlOrMeta+z');
+  await expect(nodes).toHaveCount(8);
+});
+
+test('box-picking every node of a shape and pressing Delete removes the shape', async ({ page }) => {
+  const { nodes, centres } = await squareWithSpeck(page);
+  await dragBox(page, centres, 20);
+  await expect(picked(page)).toHaveCount(8);
+  await page.keyboard.press('Delete');
+  await expect(nodes).toHaveCount(0);
+  await expect(page.getByTestId('status-bar')).toContainText('0 objects');
+  await page.keyboard.press('ControlOrMeta+z');
+  await expect(page.getByTestId('status-bar')).toContainText('1 object');
 });

@@ -95,6 +95,39 @@ function joinSegments(from: Vec2, a: Segment, b: Segment): Segment {
   };
 }
 
+/** A path's anchors: its start and each segment end, less an explicit closing copy of the start. */
+export function anchorCount(path: PathData): number {
+  const last = path.segments.at(-1);
+  const explicitClose = path.closed && last?.to.x === path.start.x && last?.to.y === path.start.y;
+  return path.segments.length + (explicitClose ? 0 : 1);
+}
+
+/**
+ * Remove several anchors at once. A path left with fewer than two anchors cannot be drawn, so it
+ * goes entirely: picking every node of a small speck and deleting them removes the speck. Curve
+ * handles and unknown nodes are ignored. Returns `paths` itself when nothing is removed, and can
+ * return no paths at all when every one goes.
+ */
+export function deleteNodes(paths: PathData[], nodes: NodeRef[]): PathData[] {
+  const picked = new Map<number, Set<number>>();
+  for (const node of nodes) {
+    const path = paths[node.path];
+    if (!path || node.control || node.index < -1 || node.index > anchorCount(path) - 2) continue;
+    if (!picked.has(node.path)) picked.set(node.path, new Set());
+    picked.get(node.path)!.add(node.index);
+  }
+  if (!picked.size) return paths;
+  return paths.flatMap((path, i) => {
+    const indices = picked.get(i);
+    if (!indices) return [path];
+    if (anchorCount(path) - indices.size < 2) return [];
+    // Later anchors first, so removing one never shifts the index of another still to go.
+    let next = [path];
+    for (const index of [...indices].sort((a, b) => b - a)) next = deleteNode(next, { path: 0, index });
+    return next;
+  });
+}
+
 /**
  * Remove one anchor, joining its two neighbouring segments. Curve handles are not deletable.
  * Returns `paths` unchanged when the node is invalid or the path would fall below two anchors.

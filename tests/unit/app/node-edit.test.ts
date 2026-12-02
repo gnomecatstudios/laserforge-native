@@ -143,3 +143,60 @@ describe('deleting nodes', () => {
     expect(deleteNode([path], { path: 0, index: 0, control: 'c1' })[0]).toBe(path);
   });
 });
+
+import { anchorCount, deleteNodes } from '../../../src/app/canvas/node-edit';
+describe('deleting several nodes', () => {
+  const outline: PathData = {
+    start: { x: 0, y: 0 },
+    closed: true,
+    segments: [
+      { type: 'L', to: { x: 10, y: 0 } },
+      { type: 'L', to: { x: 10, y: 10 } },
+      { type: 'L', to: { x: 0, y: 10 } },
+    ],
+  };
+  // A small traced speck: four cubic anchors, explicitly closed.
+  const speck: PathData = {
+    start: { x: 5, y: 4 },
+    closed: true,
+    segments: [
+      { type: 'C', c1: { x: 5.5, y: 4 }, c2: { x: 6, y: 4.5 }, to: { x: 6, y: 5 } },
+      { type: 'C', c1: { x: 6, y: 5.5 }, c2: { x: 5.5, y: 6 }, to: { x: 5, y: 6 } },
+      { type: 'C', c1: { x: 4.5, y: 6 }, c2: { x: 4, y: 5.5 }, to: { x: 4, y: 5 } },
+      { type: 'C', c1: { x: 4, y: 4.5 }, c2: { x: 4.5, y: 4 }, to: { x: 5, y: 4 } },
+    ],
+  };
+  const all = (pathIndex: number, p: PathData) =>
+    pathNodes([p])
+      .filter((n) => !n.control)
+      .map((n) => ({ path: pathIndex, index: n.index }));
+
+  it('counts anchors without an explicit closing copy of the start', () => {
+    expect(anchorCount(outline)).toBe(4);
+    expect(anchorCount(speck)).toBe(4);
+  });
+  it('removes a whole sub-path when every one of its nodes is picked', () => {
+    const next = deleteNodes([outline, speck], all(1, speck));
+    expect(next).toEqual([outline]);
+  });
+  it('removes a sub-path that would be left with a single node', () => {
+    const next = deleteNodes([outline, speck], all(1, speck).slice(1));
+    expect(next).toEqual([outline]);
+  });
+  it('removes the picked nodes of a sub-path that keeps two or more', () => {
+    const next = deleteNodes([outline, speck], all(1, speck).slice(2));
+    expect(next[0]).toBe(outline);
+    expect(anchorCount(next[1])).toBe(2);
+    expect(next[1].start).toEqual({ x: 5, y: 4 });
+  });
+  it('can remove every path', () => {
+    expect(deleteNodes([outline, speck], [...all(0, outline), ...all(1, speck)])).toEqual([]);
+  });
+  it('returns the same paths when nothing valid is picked', () => {
+    const paths = [outline];
+    expect(deleteNodes(paths, [])).toBe(paths);
+    expect(deleteNodes(paths, [{ path: 0, index: 0, control: 'c1' }])).toBe(paths);
+    expect(deleteNodes(paths, [{ path: 3, index: 0 }])).toBe(paths);
+    expect(deleteNodes(paths, [{ path: 0, index: 3 }])).toBe(paths);
+  });
+});

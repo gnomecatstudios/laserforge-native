@@ -1,7 +1,7 @@
 /** The nodes picked in the node editor, so Delete removes them rather than the whole object. */
-import { updateObject, type Project, type VectorObject } from 'libopenlaser/project';
+import { removeObjects, updateObject, type Project, type VectorObject } from 'libopenlaser/project';
 import { editor } from './editor.svelte';
-import { deleteNode, pathNodes, type NodeRef } from '../canvas/node-edit';
+import { deleteNodes, pathNodes, type NodeRef } from '../canvas/node-edit';
 
 export interface PickedNode {
   objectId: string;
@@ -71,30 +71,29 @@ class NodeSelection {
       .filter((t) => t.nodes.length);
   }
 
-  /** Delete one anchor; returns false when the path is too short to lose another node. */
+  /** Delete one anchor (Alt+click); returns false when nothing could be removed. */
   remove(object: VectorObject, node: NodeRef): boolean {
     return this.removeAll([{ object, nodes: [node] }]);
   }
 
   /**
-   * Delete anchors in one undo step. Each path keeps at least two anchors; nodes past that are
-   * skipped. Returns false when nothing could be removed.
+   * Delete anchors in one undo step. A path left with fewer than two anchors goes entirely, and an
+   * object left with no paths goes too. Returns false when nothing could be removed.
    */
   removeAll(targets: { object: VectorObject; nodes: NodeRef[] }[]): boolean {
     const changes = new Map<string, VectorObject['paths']>();
     for (const { object, nodes } of targets) {
-      // Later anchors first, so removing one never shifts the index of another still to go.
-      const ordered = [...nodes].sort((a, b) => b.path - a.path || b.index - a.index);
-      let paths = object.paths;
-      for (const node of ordered) paths = deleteNode(paths, node);
+      const paths = deleteNodes(object.paths, nodes);
       if (paths !== object.paths) changes.set(object.id, paths);
     }
     if (!changes.size) return false;
+    const emptied = new Set([...changes].filter(([, paths]) => !paths.length).map(([id]) => id));
     editor.sealHistory();
     editor.commit((p) => {
       let next = p;
-      for (const [id, paths] of changes) next = updateObject(next, id, { paths, shape: undefined });
-      return next;
+      for (const [id, paths] of changes)
+        if (paths.length) next = updateObject(next, id, { paths, shape: undefined });
+      return emptied.size ? removeObjects(next, emptied) : next;
     });
     editor.sealHistory();
     this.picked = [];
