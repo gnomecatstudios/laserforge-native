@@ -138,7 +138,7 @@ class MachineController {
   safetyRequest = $state.raw<SafetyRequest | null>(null);
   /** A frame (single or looping) is in progress. */
   framing = $state(false);
-  /** Homing before a frame ("Home before framing") is in progress. */
+  /** Homing before a frame (the machine had not homed yet) is in progress. */
   autoHoming = $state(false);
   /** A Frame press is planning, homing or checking the machine, and not tracing yet. */
   frameStarting = $state(false);
@@ -600,20 +600,20 @@ class MachineController {
       return null;
     }
     // Home before the pre-flight: at power-up GRBL with homing on sits in Alarm, which the
-    // pre-flight refuses. Once per press: a repeating frame does not home between passes.
-    if (!(await this.homeBeforeFrame())) return null;
+    // pre-flight refuses. At most once per press: a repeating frame does not home between passes.
+    if (!(await this.homeIfNeeded())) return null;
     if (!(await this.preflight())) return null;
     return { job, bounds, plan };
   }
 
   /**
-   * "Home before framing": homes the machine when the preference is on, the job is placed in
-   * machine coordinates (Absolute origin, or a G-code file) and the firmware homes ($22=1).
-   * It homes on every call, even if the machine homed earlier this session. True when there was
-   * nothing to do or homing ended Idle with no alarm.
+   * Homes the machine before a frame when it has not homed since it connected or reset, the job
+   * is placed in machine coordinates (Absolute origin, or a G-code file) and the firmware homes
+   * ($22=1). Once homed, frames start at once. True when there was nothing to do or homing ended
+   * Idle with no alarm.
    */
-  private async homeBeforeFrame(): Promise<boolean> {
-    if (!preferences.value.homeBeforeFrame) return true;
+  private async homeIfNeeded(): Promise<boolean> {
+    if (this.state.homed) return true;
     const absolute = editor.gcode !== null || editor.project?.jobSettings.origin === 'absolute';
     if (!absolute || numericSetting(this.state.settings, 22) !== 1) return true;
     // Not connected: the pre-flight that follows says so.

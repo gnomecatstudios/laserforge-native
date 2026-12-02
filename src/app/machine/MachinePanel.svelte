@@ -4,7 +4,6 @@
   import LocateFixed from '@lucide/svelte/icons/locate-fixed';
   import Flag from '@lucide/svelte/icons/flag';
   import ErrorBoundary from '$lib/ui/ErrorBoundary.svelte';
-  import Toggle from '$lib/ui/Toggle.svelte';
   import { setJobSettings } from 'libopenlaser/project';
   import type { JobSettings } from 'libopenlaser/project';
   import { editor } from '../state/editor.svelte';
@@ -25,7 +24,6 @@
 
   const ORIGINS: Array<{ id: JobSettings['origin']; label: string; hint: string }> = [
     { id: 'absolute', label: 'Absolute', hint: 'Bed coordinates are machine coordinates' },
-    { id: 'current-position', label: 'Current', hint: 'Start the job where the laser is now' },
     { id: 'user-origin', label: 'User', hint: 'Start the job at the origin you set' },
   ];
 
@@ -81,16 +79,7 @@
           </select>
         </span>
       </div>
-      {#if jobSettings.origin === 'absolute'}
-        <Toggle
-          label="Home before framing"
-          hint="Home the machine every time you press Frame"
-          checked={preferences.value.homeBeforeFrame}
-          disabled={machine.autoHoming}
-          onchange={(c) => void preferences.update({ homeBeforeFrame: c })}
-          testid="home-before-frame"
-        />
-      {:else}
+      {#if jobSettings.origin !== 'absolute'}
         <div class="origin">
           <AnchorPicker
             size="md"

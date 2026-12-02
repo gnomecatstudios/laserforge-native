@@ -52,7 +52,7 @@ test('set origin, console and machine switcher are reachable', async ({ page }) 
   await connectVirtual(page);
   await openConsole(page);
   await expect(page.getByTestId('console')).toContainText('Grbl');
-  // Set origin here belongs to the User origin; Absolute shows only "Home before framing".
+  // Set origin here belongs to the User origin; Absolute shows no extra controls.
   await page.getByTestId('origin-select').selectOption('user-origin');
   await page.getByTestId('set-origin').click();
   await expect(page.getByTestId('job-origin')).toContainText('0.000, 0.000');

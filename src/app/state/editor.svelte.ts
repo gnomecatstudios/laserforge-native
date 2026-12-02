@@ -137,6 +137,10 @@ export class Editor {
   }
 
   open(project: Project, file: { name?: string | null; handle?: FileSystemFileHandle | null } = {}): void {
+    // The Current job origin was removed from the app: projects saved with it open as Absolute.
+    if (project.jobSettings.origin === 'current-position') {
+      project = ops.setJobSettings(project, { origin: 'absolute' });
+    }
     this.project = project;
     this.groupScope = null;
     this.gcode = null;

@@ -541,3 +541,13 @@ is `cam/raster/depth.ts`; it runs on the preview worker.
   bands; deeper areas also darken, like char.
 - **Engraving settings stay in Design**, as in Bitmap mode: while Depth mode is open the Layers
   panel shows speed, power and scan settings and links to Design for the rest.
+
+## Job origin: Absolute and User only, automatic homing
+
+- **The Current job origin is gone from the app.** It started the job wherever the head sat, which
+  User covers (jog there, Set origin here) without a job silently moving when the head is bumped.
+  Projects saved with it open as Absolute. libopenlaser still compiles `current-position`.
+- **"Home before framing" is gone.** With only Absolute and User left, both measured from machine
+  home, nobody would turn it off. Frame now homes only when the machine has not homed since it
+  connected or reset (Absolute or G-code jobs, firmware `$22=1`); once homed, frames start at once.
+  The stored preference is dropped on load.
