@@ -52,6 +52,8 @@ test('set origin, console and machine switcher are reachable', async ({ page }) 
   await connectVirtual(page);
   await openConsole(page);
   await expect(page.getByTestId('console')).toContainText('Grbl');
+  // Set origin here belongs to the User origin; Absolute shows only "Home before framing".
+  await page.getByTestId('origin-select').selectOption('user-origin');
   await page.getByTestId('set-origin').click();
   await expect(page.getByTestId('job-origin')).toContainText('0.000, 0.000');
   await openMachine(page);
@@ -64,8 +66,8 @@ test('set origin, console and machine switcher are reachable', async ({ page }) 
 test('a tooltip still waiting to appear is dropped when the pointer moves away', async ({ page }) => {
   await newProject(page);
   await openMachine(page);
-  // Brush over the Absolute origin button and on to bare panel space, quicker than the delay.
-  const over = (await page.getByRole('button', { name: 'Absolute' }).boundingBox())!;
+  // Brush over the job origin select and on to bare panel space, quicker than the delay.
+  const over = (await page.getByTestId('origin-select').boundingBox())!;
   const bare = (await page.getByText('Job origin', { exact: true }).boundingBox())!;
   await page.mouse.move(over.x + over.width / 2, over.y + over.height / 2);
   await page.mouse.move(bare.x + bare.width / 2, bare.y + bare.height / 2);
@@ -76,7 +78,7 @@ test('a tooltip still waiting to appear is dropped when the pointer moves away',
 test('a tooltip goes away even when its pointerout is missed', async ({ page }) => {
   await newProject(page);
   await openMachine(page);
-  const absolute = (await page.getByRole('button', { name: 'Absolute' }).boundingBox())!;
+  const absolute = (await page.getByTestId('origin-select').boundingBox())!;
   const help = (await page.getByTestId('connect-help-open').boundingBox())!;
   await page.mouse.move(absolute.x + absolute.width / 2, absolute.y + absolute.height / 2, { steps: 4 });
   await expect(page.getByTestId('tooltip')).toHaveText(/Bed coordinates/);

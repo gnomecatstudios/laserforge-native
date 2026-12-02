@@ -116,3 +116,16 @@ describe('unit and sound preferences', () => {
     });
   });
 });
+
+describe('home before framing preference', () => {
+  it('defaults to on, keeps a stored choice, and survives bad stored values', () => {
+    expect(defaultPreferences().homeBeforeFrame).toBe(true);
+    // Preferences saved before the setting existed get the default.
+    expect(normalizePreferences({ theme: 'dark' }).homeBeforeFrame).toBe(true);
+    expect(normalizePreferences({ homeBeforeFrame: false }).homeBeforeFrame).toBe(false);
+    expect(normalizePreferences({ homeBeforeFrame: true }).homeBeforeFrame).toBe(true);
+    for (const bad of ['no', 0, 1, null, {}]) {
+      expect(normalizePreferences({ homeBeforeFrame: bad }).homeBeforeFrame).toBe(true);
+    }
+  });
+});

@@ -18,6 +18,8 @@
   const profile = $derived(profiles.active);
   const busy = $derived(machine.jobActive && !machine.framing);
   const looping = $derived(machine.framing && machine.frameLoop);
+  /** The frame's settings are read when it is planned, before homing, so both lock them. */
+  const locked = $derived(machine.framing || machine.frameStarting);
 
   async function setPower(value: number, live: boolean) {
     if (live) return;
@@ -42,7 +44,11 @@
 <section class="frame" aria-label="Frame" data-testid="frame-panel">
   <div class="head">
     <h3>Frame</h3>
-    {#if machine.framing}
+    {#if machine.autoHoming}
+      <span class="status mono" role="status" data-testid="frame-homing">
+        <span class="pulse" aria-hidden="true"></span>Homing…
+      </span>
+    {:else if machine.framing}
       <span class="status mono" role="status">
         <span class="pulse" aria-hidden="true"></span>{looping ? `Pass ${machine.framePass}` : 'Tracing'}
       </span>
@@ -56,7 +62,7 @@
   </div>
 
   <div class="fields">
-    <FrameOptionsFields disabled={machine.framing} />
+    <FrameOptionsFields disabled={locked} />
     <NumberField
       label="Laser"
       hint="Low power while framing so the beam shows where the job goes. 0 keeps it off"
@@ -66,7 +72,7 @@
       min={0}
       max={MAX_FRAME_POWER_PERCENT}
       value={profile.framePowerPercent}
-      disabled={machine.framing}
+      disabled={locked}
       presets={[0, 0.5, 1, 2, 3, 5]}
       presetLabel={(v) => (v === 0 ? 'Off' : `${v}%`)}
       onchange={(v, live) => void setPower(v, live)}
@@ -79,7 +85,7 @@
       min={100}
       max={60000}
       value={profile.frameSpeed}
-      disabled={machine.framing}
+      disabled={locked}
       onchange={(v, live) => !live && void profiles.save({ ...profile, frameSpeed: v })}
       testid="frame-speed"
     />
@@ -99,15 +105,17 @@
       <button
         type="button"
         class="btn main"
-        disabled={busy || machine.framing}
+        disabled={busy || machine.framing || machine.frameStarting || machine.autoHoming}
         onclick={run}
         data-testid="frame"
       >
-        <Scan size={15} />{machine.frameRepeat
-          ? 'Frame until stopped'
-          : frameOptions.target === 'selection'
-            ? 'Frame selection'
-            : 'Frame'}
+        <Scan size={15} />{machine.autoHoming
+          ? 'Homing…'
+          : machine.frameRepeat
+            ? 'Frame until stopped'
+            : frameOptions.target === 'selection'
+              ? 'Frame selection'
+              : 'Frame'}
       </button>
     {/if}
     <button
@@ -115,7 +123,7 @@
       class="btn repeat"
       aria-pressed={machine.frameRepeat}
       aria-label={machine.frameRepeat ? 'Repeat framing: on' : 'Repeat framing until stopped'}
-      disabled={machine.framing}
+      disabled={locked}
       onclick={() => (machine.frameRepeat = !machine.frameRepeat)}
       data-testid="frame-repeat"><Repeat size={15} /></button
     >

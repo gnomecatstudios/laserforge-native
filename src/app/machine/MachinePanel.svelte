@@ -4,6 +4,7 @@
   import LocateFixed from '@lucide/svelte/icons/locate-fixed';
   import Flag from '@lucide/svelte/icons/flag';
   import ErrorBoundary from '$lib/ui/ErrorBoundary.svelte';
+  import Toggle from '$lib/ui/Toggle.svelte';
   import { setJobSettings } from 'libopenlaser/project';
   import type { JobSettings } from 'libopenlaser/project';
   import { editor } from '../state/editor.svelte';
@@ -53,57 +54,69 @@
   <ErrorBoundary name={adapter.label} compact><adapter.panel /></ErrorBoundary>
 
   {#if jobSettings && !running && adapter.capabilities.jobOrigin}
+    {@const selected = ORIGINS.find((o) => o.id === jobSettings.origin) ?? ORIGINS[0]}
     <div class="origin-block" data-testid="job-origin">
       <div class="origin-head">
         <h3>Job origin</h3>
-        {#if jobSettings.origin === 'user-origin' && jobSettings.userOrigin}
-          <span class="mono muted small"
-            >{lengthNumber(jobSettings.userOrigin.x, system, 3)}, {lengthNumber(
-              jobSettings.userOrigin.y,
-              system,
-              3,
-            )}
-            {lengthUnit(system)}</span
-          >
-        {/if}
-      </div>
-      <div class="origin">
-        <div class="segmented" role="group" aria-label="Job origin">
-          {#each ORIGINS as o (o.id)}
-            <button
-              type="button"
-              aria-pressed={jobSettings.origin === o.id}
-              title={o.hint}
-              onclick={() => setOrigin({ origin: o.id })}>{o.label}</button
+        <span class="origin-end">
+          {#if jobSettings.origin === 'user-origin' && jobSettings.userOrigin}
+            <span class="mono muted small"
+              >{lengthNumber(jobSettings.userOrigin.x, system, 3)}, {lengthNumber(
+                jobSettings.userOrigin.y,
+                system,
+                3,
+              )}
+              {lengthUnit(system)}</span
             >
-          {/each}
-        </div>
-        {#if jobSettings.origin !== 'absolute'}
+          {/if}
+          <select
+            class="input origin-select"
+            value={jobSettings.origin}
+            title={selected.hint}
+            aria-label="Job origin"
+            onchange={(e) => setOrigin({ origin: e.currentTarget.value as JobSettings['origin'] })}
+            data-testid="origin-select"
+          >
+            {#each ORIGINS as o (o.id)}<option value={o.id} title={o.hint}>{o.label}</option>{/each}
+          </select>
+        </span>
+      </div>
+      {#if jobSettings.origin === 'absolute'}
+        <Toggle
+          label="Home before framing"
+          hint="Home the machine every time you press Frame"
+          checked={preferences.value.homeBeforeFrame}
+          disabled={machine.autoHoming}
+          onchange={(c) => void preferences.update({ homeBeforeFrame: c })}
+          testid="home-before-frame"
+        />
+      {:else}
+        <div class="origin">
           <AnchorPicker
             size="md"
             label="Job anchor"
             value={jobSettings.anchor}
             onchange={(a) => setOrigin({ anchor: a })}
           />
-        {/if}
-      </div>
-      {#if machine.connected}
-        <div class="origin-actions">
-          <button
-            type="button"
-            class="btn small"
-            disabled={running}
-            title="Use the laser's current position as the job origin"
-            onclick={() => machine.setUserOriginHere()}
-            data-testid="set-origin"><Flag size={14} />Set origin here</button
-          >
-          <button
-            type="button"
-            class="btn small"
-            disabled={running}
-            title="Move the laser to the job origin with the laser off"
-            onclick={() => machine.goToOrigin()}><LocateFixed size={14} />Go to origin</button
-          >
+          {#if machine.connected}
+            <div class="origin-actions">
+              <button
+                type="button"
+                class="btn small"
+                disabled={running}
+                title="Use the laser's current position as the job origin"
+                onclick={() => machine.setUserOriginHere()}
+                data-testid="set-origin"><Flag size={14} />Set origin here</button
+              >
+              <button
+                type="button"
+                class="btn small"
+                disabled={running}
+                title="Move the laser to the job origin with the laser off"
+                onclick={() => machine.goToOrigin()}><LocateFixed size={14} />Go to origin</button
+              >
+            </div>
+          {/if}
         </div>
       {/if}
     </div>
@@ -148,10 +161,26 @@
     border-top: 1px solid var(--ol-border);
   }
 
+  /* Heading on the left; the readout and the origin select on the right. */
   .origin-head {
     display: flex;
     justify-content: space-between;
-    align-items: baseline;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .origin-end {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+  }
+
+  .origin-select {
+    width: auto;
+    height: 30px;
+    padding: 0 8px;
+    font-size: var(--ol-fs-sm);
   }
 
   h3 {
@@ -161,22 +190,21 @@
     color: var(--ol-text-2);
   }
 
-  .origin-actions {
-    display: flex;
-    gap: 6px;
-  }
-
-  .origin-actions .btn {
-    flex: 1;
-  }
-
+  /* The anchor grid with its two actions stacked beside it. */
   .origin {
     display: flex;
     gap: 10px;
     align-items: center;
   }
 
-  .origin .segmented {
+  .origin-actions {
     flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .origin-actions .btn {
+    justify-content: flex-start;
   }
 </style>

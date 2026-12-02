@@ -157,6 +157,9 @@ test('the pre-flight shows the job, asks to frame first, and remembers checks', 
   await expect(page.getByTestId('safety-confirm')).toBeDisabled();
   await page.getByTestId('safety-frame').click();
   await expect(dialog).toBeHidden();
+  // Frame first homes, then traces: wait for the whole press, not just an Idle moment before it.
+  await expect(page.getByTestId('frame')).toBeDisabled();
+  await expect(page.getByTestId('frame')).toBeEnabled({ timeout: 30_000 });
   await expect(page.getByTestId('machine-state')).toHaveText(/IDLE/i, { timeout: 30_000 });
   await page.waitForTimeout(500);
 
@@ -246,4 +249,94 @@ test('walks through a laser that is not showing up', async ({ page }) => {
   await dialog.getByRole('button', { name: 'Try the virtual machine' }).click();
   await expect(dialog).toBeHidden();
   await expect(page.getByTestId('machine-state')).toHaveText(/ALARM|IDLE/i, { timeout: 15_000 });
+});
+
+test('Frame homes first on every press with "Home before framing" on, and not when it is off', async ({
+  page,
+}) => {
+  test.setTimeout(90_000);
+  await newProject(page);
+  await page.getByTestId('tool-rect').click();
+  await dragOnCanvas(page, [0.45, 0.45], [0.55, 0.55]);
+  await connectVirtual(page);
+  await openConsole(page);
+  const log = page.getByTestId('console');
+  const input = page.getByTestId('console-input');
+
+  // Frame only homes when the firmware does ($22=1); the simulator should, but make sure.
+  await input.fill('$$');
+  await input.press('Enter');
+  await expect(log).toContainText('$130=');
+  if (!((await log.textContent()) ?? '').includes('$22=1')) {
+    await input.fill('$22=1');
+    await input.press('Enter');
+  }
+
+  await openMachine(page);
+  await expect(page.getByTestId('origin-select')).toHaveValue('absolute');
+  const toggle = page.getByTestId('home-before-frame');
+  await expect(toggle).toHaveAttribute('aria-checked', 'true');
+
+  // Each line the console sent as exactly "$H" (not the "'$H'|'$X' to unlock" hint).
+  const homes = log.locator('.entry').filter({ hasText: /\$H\s*$/ });
+  const before = await homes.count();
+  const frame = page.getByTestId('frame');
+  const press = async () => {
+    await frame.click();
+    await expect(frame).toBeDisabled();
+    await expect(frame).toBeEnabled({ timeout: 30_000 });
+    await expect(page.getByTestId('machine-state')).toHaveText(/IDLE/i, { timeout: 15_000 });
+  };
+
+  // Every press homes, even though the machine homed a moment ago.
+  await frame.click();
+  await expect(page.getByTestId('frame-homing')).toBeVisible();
+  await expect(frame).toHaveText(/Homing…/);
+  await expect(frame).toBeEnabled({ timeout: 30_000 });
+  await expect(homes).toHaveCount(before + 1);
+  await expect(page.getByTestId('machine-state')).toHaveText(/IDLE/i, { timeout: 15_000 });
+  await press();
+  await expect(homes).toHaveCount(before + 2);
+
+  // Repeat framing homes once for the press, not between passes.
+  await page.getByTestId('frame-repeat').click();
+  await frame.click();
+  await expect(page.getByTestId('frame-panel')).toContainText('Pass 2', { timeout: 30_000 });
+  await page.getByTestId('frame-stop-loop').click();
+  await expect(frame).toBeEnabled({ timeout: 30_000 });
+  await expect(homes).toHaveCount(before + 3);
+  await page.getByTestId('frame-repeat').click();
+  await expect(page.getByTestId('machine-state')).toHaveText(/IDLE/i, { timeout: 15_000 });
+
+  // Switched off, Frame traces without homing.
+  await toggle.click();
+  await expect(toggle).toHaveAttribute('aria-checked', 'false');
+  await frame.click();
+  await expect(page.getByTestId('frame-panel')).toContainText('Tracing', { timeout: 10_000 });
+  await expect(frame).toBeEnabled({ timeout: 30_000 });
+  await expect(homes).toHaveCount(before + 3);
+  await expect(page.getByTestId('frame-homing')).toHaveCount(0);
+});
+
+test('the Job origin is one compact row; only Current and User show the anchor and origin buttons', async ({
+  page,
+}) => {
+  await newProject(page);
+  await connectVirtual(page);
+  const select = page.getByTestId('origin-select');
+  await expect(select).toHaveValue('absolute');
+  await expect(select).toHaveAttribute('title', /Bed coordinates/);
+  await expect(page.getByTestId('home-before-frame')).toBeVisible();
+  await expect(page.getByTestId('set-origin')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /^Job anchor/ })).toHaveCount(0);
+
+  await select.selectOption('current-position');
+  await expect(page.getByTestId('home-before-frame')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /^Job anchor/ })).toBeVisible();
+  await expect(page.getByTestId('set-origin')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Go to origin' })).toBeVisible();
+
+  await select.selectOption('user-origin');
+  await page.getByTestId('set-origin').click();
+  await expect(page.getByTestId('job-origin')).toContainText('0.000, 0.000');
 });

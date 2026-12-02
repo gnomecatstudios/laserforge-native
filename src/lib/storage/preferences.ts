@@ -27,6 +27,11 @@ export interface Preferences {
   units: UnitSystem;
   /** Play a short chime when a job starts, finishes, stops or fails. */
   jobSounds: boolean;
+  /**
+   * Home the machine every time Frame is pressed, when the job origin is Absolute and the
+   * firmware homes ($22=1), so the frame and the job that follows start from a fresh 0,0.
+   */
+  homeBeforeFrame: boolean;
   /** Status poll interval while idle, ms. */
   statusPollMs: number;
   errorPolicy: ErrorPolicy;
@@ -48,6 +53,7 @@ export function defaultPreferences(): Preferences {
     theme: 'system',
     units: 'metric',
     jobSounds: true,
+    homeBeforeFrame: true,
     statusPollMs: 200,
     errorPolicy: 'stop',
     quietConsole: true,
@@ -71,6 +77,7 @@ export function normalizePreferences(stored: unknown): Preferences {
     frameShape: s.frameShape === 'outline' ? 'outline' : 'box',
     units: s.units === 'imperial' ? 'imperial' : 'metric',
     jobSounds: typeof s.jobSounds === 'boolean' ? s.jobSounds : defaults.jobSounds,
+    homeBeforeFrame: typeof s.homeBeforeFrame === 'boolean' ? s.homeBeforeFrame : defaults.homeBeforeFrame,
     debug: { ...defaults.debug, ...(s.debug ?? {}) },
   };
 }

@@ -81,6 +81,8 @@ const IDLE_PROGRESS: JobProgress = {
 
 export type ConnectionKind = 'webserial' | 'simulator';
 
+/** How long homing may take before Frame gives up waiting: a large bed homes slowly. */
+const HOMING_TIMEOUT_MS = 30_000;
 export type SafetyChoice = 'start' | 'frame' | 'cancel';
 
 export interface SafetyRequest {
@@ -136,6 +138,10 @@ class MachineController {
   safetyRequest = $state.raw<SafetyRequest | null>(null);
   /** A frame (single or looping) is in progress. */
   framing = $state(false);
+  /** Homing before a frame ("Home before framing") is in progress. */
+  autoHoming = $state(false);
+  /** A Frame press is planning, homing or checking the machine, and not tracing yet. */
+  frameStarting = $state(false);
   /**
    * Offset of the running job or frame from the design, so the canvas can show where it burns
    * when the origin is the head or a user point. Null when nothing runs.
@@ -544,22 +550,18 @@ class MachineController {
    * Stop behaves exactly as during a job.
    */
   async frame(options: { loop?: boolean; wholeJob?: boolean } = {}): Promise<void> {
-    if (this.framing) return;
-    if (!(await this.preflight())) return;
-    const job = await preview.ensure();
-    const bounds = job?.bounds ?? null;
-    if (!job || !bounds) {
-      toast.warning('Nothing to frame yet.');
-      return;
+    if (this.framing || this.frameStarting) return;
+    // Busy from the press itself, so a second click cannot start another frame meanwhile.
+    this.frameStarting = true;
+    let prepared: Awaited<ReturnType<typeof this.prepareFrame>>;
+    try {
+      prepared = await this.prepareFrame(options.wholeJob ?? false);
+      if (prepared) this.framing = true;
+    } finally {
+      this.frameStarting = false;
     }
-    // The selected objects or the whole job, as a box or an outline (see frame-plan.ts).
-    const selection = options.wholeJob ? null : frameOptions.selection;
-    const plan = planFrame(job, profiles.active, frameOptions.shape, selection);
-    if ('error' in plan) {
-      toast.warning(plan.error);
-      return;
-    }
-    this.framing = true;
+    if (!prepared) return;
+    const { job, bounds, plan } = prepared;
     this.frameLoop = options.loop ?? false;
     this.framePass = 0;
     try {
@@ -576,6 +578,65 @@ class MachineController {
       this.framing = false;
       this.frameLoop = false;
     }
+  }
+
+  /**
+   * Everything a Frame press does before tracing: plans the frame, homes if asked to, then runs
+   * the pre-flight. Planning comes first, so an empty design does not home, and once homed the
+   * frame starts at once. Null when the frame should not run (the reason is already shown).
+   */
+  private async prepareFrame(wholeJob: boolean) {
+    const job = await preview.ensure();
+    const bounds = job?.bounds ?? null;
+    if (!job || !bounds) {
+      toast.warning('Nothing to frame yet.');
+      return null;
+    }
+    // The selected objects or the whole job, as a box or an outline (see frame-plan.ts).
+    const selection = wholeJob ? null : frameOptions.selection;
+    const plan = planFrame(job, profiles.active, frameOptions.shape, selection);
+    if ('error' in plan) {
+      toast.warning(plan.error);
+      return null;
+    }
+    // Home before the pre-flight: at power-up GRBL with homing on sits in Alarm, which the
+    // pre-flight refuses. Once per press: a repeating frame does not home between passes.
+    if (!(await this.homeBeforeFrame())) return null;
+    if (!(await this.preflight())) return null;
+    return { job, bounds, plan };
+  }
+
+  /**
+   * "Home before framing": homes the machine when the preference is on, the job is placed in
+   * machine coordinates (Absolute origin, or a G-code file) and the firmware homes ($22=1).
+   * It homes on every call, even if the machine homed earlier this session. True when there was
+   * nothing to do or homing ended Idle with no alarm.
+   */
+  private async homeBeforeFrame(): Promise<boolean> {
+    if (!preferences.value.homeBeforeFrame) return true;
+    const absolute = editor.gcode !== null || editor.project?.jobSettings.origin === 'absolute';
+    if (!absolute || numericSetting(this.state.settings, 22) !== 1) return true;
+    // Not connected: the pre-flight that follows says so.
+    const driver = this.driver;
+    if (!driver) return true;
+    if (this.autoHoming || this.jobActive) return false;
+    this.autoHoming = true;
+    try {
+      toast.info('Homing…');
+      await driver.home();
+      // The controller reports Idle a moment after the homing cycle ends.
+      await this.waitForIdle(HOMING_TIMEOUT_MS);
+    } catch (error) {
+      toast.error(`Homing failed: ${errorMessage(error)}`);
+      return false;
+    } finally {
+      this.autoHoming = false;
+    }
+    if (this.state.status !== 'Idle' || this.state.alarm) {
+      toast.error('Homing did not finish. Check the limit switches, then home or unlock the machine.');
+      return false;
+    }
+    return true;
   }
 
   /** Ends a framing loop after the current pass. Stop halts it at once. */
