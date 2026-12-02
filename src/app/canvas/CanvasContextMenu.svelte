@@ -23,6 +23,8 @@
   import PenTool from '@lucide/svelte/icons/pen-tool';
   import ImageOff from '@lucide/svelte/icons/image-off';
   import ImageIcon from '@lucide/svelte/icons/image';
+  import Grid3x3 from '@lucide/svelte/icons/grid-3x3';
+  import { openMaterialTest } from '../state/material-test.svelte';
   import { engraveReference, traceByHand, useAsReference } from '../reference-actions';
   import { ui } from '../state/ui.svelte';
   import { editor } from '../state/editor.svelte';
@@ -386,6 +388,14 @@
           </ContextMenu.SubContent></ContextMenu.Portal
         >
       </ContextMenu.Sub>
+      <ContextMenu.Separator class="ol-menu-sep" />
+      <ContextMenu.Item
+        class="ol-menu-item"
+        onSelect={() => later(openMaterialTest)}
+        data-testid="menu-canvas-material-test"
+      >
+        <Grid3x3 size={15} /><span>Material Test Grid…</span>
+      </ContextMenu.Item>
       <ContextMenu.Separator class="ol-menu-sep" />
       <ContextMenu.Item class="ol-menu-item" disabled={!editable} onSelect={actions.deleteSelection}>
         <Trash2 size={15} /><span>Delete</span><span class="ol-menu-keys mono">{formatCombo('Delete')}</span>

@@ -28,6 +28,7 @@ export const NOTABLE_FEATURES = [
   'layers',
   'layer-objects',
   'material-presets',
+  'material-test',
   'line-mode',
   'fill-mode',
   'image-mode',

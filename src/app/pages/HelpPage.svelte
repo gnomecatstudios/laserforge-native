@@ -71,6 +71,7 @@
         'Dragged objects snap their edges and centres to other objects and to the bed, with a guide line. Hold Alt to move freely, Shift to keep to one axis.',
         'Art past the work area is flagged at the top of the canvas. Move in brings it back; switching to a smaller machine does this for you.',
         'Material picks published settings for engraving or cutting. LaserPeckers use their own tables; other lasers use the profile’s laser power. Test on a scrap first.',
+        'Menu → Material test grid (or right-click the bed → Material Test Grid) makes a grid of squares that step through two settings, power across and speed down by default (passes and line interval too). Each square gets its own layer with its settings; the values are engraved along the top and left. Pick Engrave to test fills or Cut or score to test lines. It lands in the middle of the bed as one group: move it onto scrap, frame, run, and copy the best square’s settings to your layer.',
       ],
     },
     {
