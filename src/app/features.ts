@@ -35,6 +35,7 @@ export const NOTABLE_FEATURES = [
   'dithering',
   'image-adjustments',
   'image-trace',
+  'depth-maps',
   'reference-images',
   'hand-tracing',
   'shape-tools',
