@@ -154,13 +154,15 @@
     display: flex;
     flex-direction: column;
     background: var(--ol-bg);
-    min-width: 1100px;
+    /* Down to the Raspberry Pi 7" touchscreen (800 × 480); narrower windows scroll sideways. */
+    min-width: 800px;
   }
 
   .body {
     flex-grow: 1;
     display: flex;
     min-height: 0;
+    position: relative;
   }
 
   .machine-dock {
@@ -186,6 +188,27 @@
     border-left: 1px solid var(--ol-border);
     background: var(--ol-surface);
     min-height: 0;
+  }
+
+  /* Narrow windows: slimmer panels, so the bed keeps most of the width. */
+  @media (max-width: 1100px) {
+    .side {
+      width: 300px;
+    }
+
+    .machine-dock {
+      width: 270px;
+    }
+  }
+
+  /* Too narrow to dock beside the bed: the Machine panel floats over its left edge instead. */
+  @media (max-width: 900px) {
+    .machine-dock {
+      position: absolute;
+      inset: 0 auto 0 0;
+      z-index: 20;
+      box-shadow: var(--ol-shadow-pop);
+    }
   }
 
   .side-scroll {

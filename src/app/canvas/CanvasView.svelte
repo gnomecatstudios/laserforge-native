@@ -204,7 +204,9 @@
   }
 
   function draw() {
-    if (!ctx) return;
+    // `el` is unbound when the view closes (Trace or Depth Apply returns to Design); a frame
+    // queued just before must not read the theme from a canvas that is gone.
+    if (!ctx || !el) return;
     const dpr = window.devicePixelRatio || 1;
     const { width, height } = canvas.size;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -735,6 +737,8 @@
       window.removeEventListener('keydown', keydown);
       window.removeEventListener('keyup', keyup);
       cancelAnimationFrame(frame);
+      frame = 0;
+      ctx = null;
     };
   });
 

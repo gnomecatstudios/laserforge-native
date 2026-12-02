@@ -360,6 +360,15 @@ export const SHORTCUTS: Shortcut[] = [
     run: () => (editor.tool = 'ellipse'),
   },
   {
+    // Draws the shape last picked in the Shapes menu (a star until one is picked).
+    keys: ['S'],
+    label: 'Shapes tool',
+    group: 'Tools',
+    when: designing,
+    run: () => (editor.tool = 'shape'),
+  },
+  { keys: ['T'], label: 'Text tool', group: 'Tools', when: designing, run: () => (editor.tool = 'text') },
+  {
     keys: ['O'],
     label: 'Outline selection',
     group: 'Tools',
@@ -403,8 +412,16 @@ function dialogOpen(): boolean {
 /** Open bits-ui popovers. They carry no dialog role, but own Escape and the keys typed inside them. */
 const OPEN_POPOVER = '[data-popover-content][data-state="open"]';
 
+/** Open dropdown menus (Menu, Connect over, layer menus). They exist in the page only while open. */
+const OPEN_MENU = '[role="menu"][data-state="open"]';
+
 function popoverOwns(event: KeyboardEvent): boolean {
   if (event.target instanceof Element && event.target.closest(OPEN_POPOVER)) return true;
+  // An open menu takes plain keys: arrows and Enter pick, letters jump to an item, Escape closes it.
+  // Without this, Delete removed the selection behind the menu and E picked the Ellipse tool.
+  // Ctrl/⌘ shortcuts still work, so Ctrl+S saves rather than reaching the browser.
+  const mod = event.ctrlKey || event.metaKey;
+  if (!mod && document.querySelector(OPEN_MENU) !== null) return true;
   // Escape dismisses the open popover first, wherever focus is (e.g. still on its trigger).
   return event.key === 'Escape' && document.querySelector(OPEN_POPOVER) !== null;
 }

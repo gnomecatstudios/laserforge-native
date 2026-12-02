@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { dragOnCanvas, importFile, newProject, prepare } from './helpers';
+import { chooserFromKeys, dragOnCanvas, importFile, newProject, prepare } from './helpers';
 
 test.beforeEach(async ({ page }) => prepare(page));
 
@@ -252,10 +252,7 @@ test('Scan art with phone sits right beside the Image upload', async ({ page }) 
 
 test('Open takes projects and G-code only', async ({ page }) => {
   await newProject(page);
-  const [chooser] = await Promise.all([
-    page.waitForEvent('filechooser'),
-    page.keyboard.press('ControlOrMeta+o'),
-  ]);
+  const chooser = await chooserFromKeys(page, 'ControlOrMeta+o');
   const accept = (await chooser.element().getAttribute('accept')) ?? '';
   expect(accept).toContain('.olaser');
   expect(accept).toContain('.gcode');

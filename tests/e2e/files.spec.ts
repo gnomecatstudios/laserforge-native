@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
-import { dragOnCanvas, newProject, prepare } from './helpers';
+import { chooserFromKeys, dragOnCanvas, newProject, prepare } from './helpers';
 
 test.beforeEach(async ({ page }) => prepare(page));
 
@@ -23,10 +23,7 @@ test('saves a project as .olaser and opens it again', async ({ page }) => {
   await page.keyboard.press('ControlOrMeta+n');
   await expect(page.getByTestId('project-name')).toHaveText('Untitled');
 
-  const [chooser] = await Promise.all([
-    page.waitForEvent('filechooser'),
-    page.keyboard.press('ControlOrMeta+o'),
-  ]);
+  const chooser = await chooserFromKeys(page, 'ControlOrMeta+o');
   await chooser.setFiles(path);
   await expect(page.getByTestId('project-name')).toHaveText('Coaster set');
   await expect(page.getByTestId('status-bar')).toContainText('1 object');

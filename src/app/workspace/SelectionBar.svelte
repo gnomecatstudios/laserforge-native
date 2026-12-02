@@ -150,4 +150,20 @@
   .lock {
     margin: 0 -2px;
   }
+
+  /* Narrow windows: slimmer fields, so X, Y, W and H fit before the bar scrolls. */
+  @media (max-width: 1100px) {
+    .bar {
+      gap: 10px;
+      padding: 0 10px;
+    }
+
+    .fields :global(.nf) {
+      width: 112px;
+    }
+
+    .fields :global(.nf:last-child) {
+      width: 88px;
+    }
+  }
 </style>

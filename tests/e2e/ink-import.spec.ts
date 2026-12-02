@@ -8,7 +8,11 @@ test.beforeEach(async ({ page }) => prepare(page));
 const width = async (page: Page) => Number(await page.getByTestId('sel-w').inputValue());
 
 async function choose(page: Page, open: () => Promise<unknown>, file = 'sketch.jpg') {
-  const [chooser] = await Promise.all([page.waitForEvent('filechooser'), open()]);
+  // A round trip first, as in chooserFromKeys: one of the openers is a lone key press.
+  const waiting = page.waitForEvent('filechooser');
+  await page.evaluate(() => undefined);
+  await open();
+  const chooser = await waiting;
   await chooser.setFiles(FIXTURES + file);
   await confirmImageLayer(page);
 }

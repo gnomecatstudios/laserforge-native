@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { createProject, defaultLayer } from '../../packages/libopenlaser/src/project';
 import type { VectorObject } from '../../packages/libopenlaser/src/project';
-import { newProject, prepare } from './helpers';
+import { chooserFromKeys, newProject, prepare } from './helpers';
 
 /** A 38 × 30 mm rectangle: a pin-sized piece. */
 const pin: VectorObject = {
@@ -32,11 +32,8 @@ async function openPin(page: Page) {
     layers: [defaultLayer({ id: 'l', mode: 'line' })],
     objects: [pin],
   };
-  const chooser = page.waitForEvent('filechooser');
-  await page.keyboard.press('ControlOrMeta+o');
-  await (
-    await chooser
-  ).setFiles({
+  const chooser = await chooserFromKeys(page, 'ControlOrMeta+o');
+  await chooser.setFiles({
     name: 'pin.olaser',
     mimeType: 'application/json',
     buffer: Buffer.from(JSON.stringify({ format: 'openlaser-project', version: 1, project, assets: [] })),

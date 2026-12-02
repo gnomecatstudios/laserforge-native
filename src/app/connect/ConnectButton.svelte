@@ -44,7 +44,7 @@
       {#if busy}<LoaderCircle size={iconSize} class="spin" />{autoConnect.detecting
           ? 'Detecting…'
           : 'Connecting…'}
-      {:else}<Icon size={iconSize} />Connect laser{/if}
+      {:else}<Icon size={iconSize} /><span class="label">Connect laser</span>{/if}
     </button>
     {#if methods.length > 1}
       <DropdownMenu.Root>
@@ -102,6 +102,19 @@
     border-left: 1px solid color-mix(in srgb, var(--ol-on-signal) 30%, transparent);
     padding-left: 8px;
     padding-right: 8px;
+  }
+
+  /* The top bar's button keeps only its icon in narrow windows; the label stays for screen readers. */
+  @media (max-width: 1023px) {
+    .split.small .label {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      margin: -1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+    }
   }
 
   :global(.connect-menu) {

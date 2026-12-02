@@ -385,6 +385,15 @@
     visibility: visible;
   }
 
+  /* The narrower side panel of small windows leaves the name room: the idle move button gives
+     its space back, and renaming is by double-click or F2. */
+  @media (max-width: 1100px) {
+    .action.idle,
+    .rename-btn {
+      display: none;
+    }
+  }
+
   .objects {
     list-style: none;
     margin: 4px 0 2px;

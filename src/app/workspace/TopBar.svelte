@@ -369,6 +369,61 @@
     padding: 0 14px;
   }
 
+  /* Narrow windows (down to the Raspberry Pi 7" touchscreen): tighter spacing, and the
+     autosave note shows only when it warns. Matches the machine pill's compact step. */
+  @media (max-width: 1249px) {
+    .topbar {
+      gap: 8px;
+    }
+
+    .save-state:not(.warn) {
+      display: none;
+    }
+
+    .view button {
+      padding: 0 10px;
+    }
+
+    /* A long project name gives way first, down to a few letters and an ellipsis. */
+    .doc {
+      flex-shrink: 1;
+      min-width: 48px;
+    }
+
+    .name {
+      max-width: 140px;
+    }
+  }
+
+  @media (max-width: 1023px) {
+    .topbar {
+      gap: 4px;
+      padding: 0 8px 0 10px;
+    }
+
+    .topbar > .divider-v,
+    .divider-v.gap {
+      display: none;
+    }
+
+    /* Icon only; the button is still named "Menu". */
+    :global(.menu-trigger span) {
+      display: none;
+    }
+
+    :global(.menu-trigger) {
+      padding: 0 7px;
+    }
+
+    .view button {
+      padding: 0 7px;
+    }
+
+    .name {
+      max-width: 96px;
+    }
+  }
+
   :global(.ol-menu) {
     z-index: 55;
     min-width: 240px;

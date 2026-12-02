@@ -1,4 +1,4 @@
-import { expect, type Page } from '@playwright/test';
+import { expect, type FileChooser, type Page } from '@playwright/test';
 import { fileURLToPath } from 'node:url';
 
 export const FIXTURES = fileURLToPath(new URL('./fixtures/', import.meta.url));
@@ -11,6 +11,19 @@ export async function prepare(page: Page, options: { tour?: boolean } = {}): Pro
     delete window.showOpenFilePicker;
     delete window.showSaveFilePicker;
   }, options.tour ?? false);
+}
+
+/**
+ * Presses `keys` (e.g. Ctrl+O) and returns the file chooser they open. Playwright turns on chooser
+ * interception without waiting for it, so a key press sent straight after can reach the page
+ * first: the chooser then opens unseen and the wait times out (about 1 run in 25 under load).
+ * A round trip to the page first lets the interception land. Clicks are slow enough already.
+ */
+export async function chooserFromKeys(page: Page, keys: string): Promise<FileChooser> {
+  const chooser = page.waitForEvent('filechooser');
+  await page.evaluate(() => undefined);
+  await page.keyboard.press(keys);
+  return chooser;
 }
 
 export async function newProject(page: Page): Promise<void> {

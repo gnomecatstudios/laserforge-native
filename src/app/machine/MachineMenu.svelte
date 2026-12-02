@@ -89,4 +89,30 @@
     color: var(--ol-text-muted);
     white-space: nowrap;
   }
+
+  :global(.machine-trigger > svg) {
+    flex-shrink: 0;
+  }
+
+  /*
+   * As the window narrows the name gets the room first: the bed size moves to the tooltip, then
+   * the pill keeps just its icon, connection state and chevron (name and size are in the tooltip
+   * and the Machine panel). Before, the name went first and, near 1100 px, the icon too, leaving
+   * an empty outline with the state spilling out of it.
+   */
+  @media (max-width: 1349px) {
+    .dims {
+      display: none;
+    }
+  }
+
+  @media (max-width: 1249px) {
+    .label {
+      display: none;
+    }
+
+    :global(.machine-trigger) {
+      flex-shrink: 0;
+    }
+  }
 </style>

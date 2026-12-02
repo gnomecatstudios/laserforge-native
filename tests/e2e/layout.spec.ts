@@ -3,7 +3,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { deserializeProject } from '../../packages/libopenlaser/src/project/serialize';
 import { createProject, defaultLayer } from '../../packages/libopenlaser/src/project';
 import type { SceneObject, TextObject, VectorObject } from '../../packages/libopenlaser/src/project';
-import { importFile, newProject, prepare } from './helpers';
+import { chooserFromKeys, importFile, newProject, prepare } from './helpers';
 
 const TTF = readFileSync(
   new URL('../../packages/libopenlaser/test/fixtures/fonts/geist-latin-400-normal.ttf', import.meta.url),
@@ -56,11 +56,8 @@ async function openObjects(page: Page, objects: SceneObject[]) {
     layers: [defaultLayer({ id: 'l', mode: 'line' })],
     objects,
   };
-  const chooser = page.waitForEvent('filechooser');
-  await page.keyboard.press('ControlOrMeta+o');
-  await (
-    await chooser
-  ).setFiles({
+  const chooser = await chooserFromKeys(page, 'ControlOrMeta+o');
+  await chooser.setFiles({
     name: 'layout.olaser',
     mimeType: 'application/json',
     buffer: Buffer.from(JSON.stringify({ format: 'openlaser-project', version: 1, project, assets: [] })),

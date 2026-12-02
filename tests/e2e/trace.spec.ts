@@ -129,3 +129,26 @@ test('picked colors limit the trace to them', async ({ page }) => {
   await expect(page.getByTestId('view-design')).toHaveAttribute('aria-pressed', 'true');
   await expect(page.getByTestId('layer-row').filter({ hasText: 'Trace' }).first()).toBeVisible();
 });
+
+test('Apply in Trace and Depth returns to Design without a script error', async ({ page }) => {
+  // Design's canvas used to draw one more frame after it closed and throw from getComputedStyle.
+  const errors: string[] = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  await newProject(page);
+  await importFile(page, 'logo.png');
+  await page.keyboard.press('Enter');
+  await expect(page.getByTestId('bitmap-view')).toBeVisible();
+  await page.getByTestId('bitmap-done').click();
+  await page.keyboard.press('Shift+T');
+  await expect(page.getByTestId('trace-apply')).toBeEnabled({ timeout: 15_000 });
+  await page.getByTestId('trace-apply').click();
+  await expect(page.getByTestId('view-design')).toHaveAttribute('aria-pressed', 'true');
+
+  await importFile(page, 'portrait.png');
+  await page.getByTestId('view-depth').click();
+  await expect(page.getByTestId('depth-apply')).toBeEnabled({ timeout: 15_000 });
+  await page.getByTestId('depth-apply').click();
+  await expect(page.getByTestId('view-design')).toHaveAttribute('aria-pressed', 'true');
+  await page.waitForTimeout(300);
+  expect(errors).toEqual([]);
+});
