@@ -20,6 +20,10 @@ import ScanSearch from '@lucide/svelte/icons/scan-search';
 import FileCode from '@lucide/svelte/icons/file-code';
 import Image from '@lucide/svelte/icons/image';
 import ScanQrCode from '@lucide/svelte/icons/scan-qr-code';
+import PenLine from '@lucide/svelte/icons/pen-line';
+import Pipette from '@lucide/svelte/icons/pipette';
+import Calculator from '@lucide/svelte/icons/calculator';
+import Monitor from '@lucide/svelte/icons/monitor';
 import WandSparkles from '@lucide/svelte/icons/wand-sparkles';
 import Mountain from '@lucide/svelte/icons/mountain';
 import PenTool from '@lucide/svelte/icons/pen-tool';
@@ -103,8 +107,9 @@ export const TOUR_STEPS: TourStep[] = [
         text: 'Updates wait for a running job, then disconnect the idle laser',
       },
       { icon: Heart, text: 'Free and open source' },
+      { icon: Monitor, text: 'Fits screens down to 800 × 480, like the Raspberry Pi touchscreen' },
     ],
-    features: ['browser-app', 'offline-pwa', 'portable-updates', 'open-source'],
+    features: ['browser-app', 'offline-pwa', 'portable-updates', 'open-source', 'small-screens'],
   },
   {
     id: 'connect',
@@ -144,8 +149,17 @@ export const TOUR_STEPS: TourStep[] = [
       { icon: Image, text: 'PNG, JPEG, WebP, AVIF, BMP and GIF at their DPI size' },
       { icon: MousePointerClick, text: 'Drag and drop anywhere in the app' },
       { icon: ScanQrCode, text: 'Scan a QR code to photograph art with your phone' },
+      { icon: PenLine, text: 'Import a drawing to keep just its pen or marker ink' },
     ],
-    features: ['svg-import', 'dxf-import', 'image-import', 'gcode-sender', 'drag-drop', 'phone-scan'],
+    features: [
+      'svg-import',
+      'dxf-import',
+      'image-import',
+      'gcode-sender',
+      'drag-drop',
+      'phone-scan',
+      'ink-only',
+    ],
   },
   {
     id: 'layers',
@@ -172,6 +186,7 @@ export const TOUR_STEPS: TourStep[] = [
       { icon: SunMedium, text: 'Brightness, contrast, gamma and invert' },
       { icon: ArrowLeftRight, text: 'Rotate images freely; bidirectional scanning with overscan' },
       { icon: WandSparkles, text: 'Trace logos and photos into clean vectors to cut or engrave' },
+      { icon: Pipette, text: 'Separate colors onto their own layers, or erase a background' },
       { icon: Mountain, text: 'Depth maps carve photos and logos in 3D relief, with a lit preview' },
       { icon: PenTool, text: 'Tag a photo as a reference and trace it by hand, node by node' },
     ],
@@ -180,6 +195,7 @@ export const TOUR_STEPS: TourStep[] = [
       'dithering',
       'image-adjustments',
       'image-trace',
+      'color-separation',
       'depth-maps',
       'reference-images',
       'hand-tracing',
@@ -234,6 +250,7 @@ export const TOUR_STEPS: TourStep[] = [
       { icon: Ruler, text: 'Measure any distance on the bed' },
       { icon: AlignCenterVertical, text: 'Guides snap edges and centres to other objects; Alt moves freely' },
       { icon: Move, text: 'X, Y, W, H and angle with a 9-point anchor. Drag a label to scrub.' },
+      { icon: Ruler, text: 'Work in millimetres or inches, set in Preferences' },
       { icon: Undo2, text: 'Undo and redo for every change' },
       { icon: TriangleAlert, text: 'Art past the work area is flagged, and moves back in one click' },
     ],
@@ -252,6 +269,7 @@ export const TOUR_STEPS: TourStep[] = [
       'smart-guides',
       'groups',
       'arrange-nesting',
+      'imperial-units',
     ],
   },
   {
@@ -263,8 +281,9 @@ export const TOUR_STEPS: TourStep[] = [
       { icon: Play, text: 'Burns shaded by power, travel dashed' },
       { icon: Timer, text: 'Time estimate with burn and travel distance' },
       { icon: Download, text: 'Export G-code from the toolbar or the Menu' },
+      { icon: Calculator, text: 'Price a product: pieces per sheet, cost, retail price and profit' },
     ],
-    features: ['toolpath-preview', 'time-estimate', 'gcode-export'],
+    features: ['toolpath-preview', 'time-estimate', 'gcode-export', 'pricing-calculator'],
   },
   {
     id: 'run',

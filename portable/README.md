@@ -35,12 +35,13 @@ launcher falls back to a browser tab and says so.
 
 ## Scan art with your phone
 
-Choose **Scan with phone** on the start screen (next to **Send G-code**) or the
-QR icon in the top bar. The launcher then opens port 5191 on your local network,
+Choose the QR icon in the tool rail (**Scan art with phone**) or **Menu → Scan
+art with phone…**. The launcher then opens port 5191 on your local network,
 only while that dialog is open and only for a random one-time link. Scan the QR
 code with a phone on the same Wi-Fi, tap **Take photo**, and each photo is added
-to the project as an image. Allow Laser Forge through your firewall if the phone
-cannot load the page.
+to the project as an image. Turn on **Ink only mode** in the dialog to keep just
+the pen or marker lines of a drawing. Allow Laser Forge through your firewall if
+the phone cannot load the page.
 
 ## Update from the GUI without Python
 

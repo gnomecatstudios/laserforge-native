@@ -43,6 +43,7 @@
       items: [
         'Drop SVG, DXF, PNG, JPEG, WebP, AVIF, BMP or GIF files onto the app, or use the Image tool in the toolbar above the canvas.',
         'Ink only mode is for a photo of a pen or marker drawing. Use Import a drawing (the pen button beside the Image tool, Ctrl+Alt+I, or the Menu), or drop the photo on “Drop here for ink only mode”. The paper, shadows and uneven light go, leaving black ink on a transparent background. Undo brings back the full photo. An image already on the bed can be cleaned the same way with Ink only mode in its settings or in Bitmap mode, and phone scanning has an Ink only mode switch.',
+        'Scan art with phone (the QR button beside the Image tool, or the Menu) shows a QR code. Open it on a phone on the same Wi-Fi and take photos; each one is added to the project. If the page does not load on the phone, allow Laser Forge through the computer’s firewall.',
         'SVG sizes come from width, height and viewBox. Files from tools that export at 72 ppi can be adjusted in the import dialog.',
         'Convert text to paths in your editor before exporting SVG.',
         'DXF imports lines, polylines, arcs, circles, ellipses, splines and blocks. Units come from the file and can be changed in the import dialog. Explode text and hatches to outlines in your CAD tool first.',
@@ -93,6 +94,7 @@
         'Preview shows burns shaded by power and travel moves dashed. Press play or drag the slider.',
         'The time is an estimate based on your machine’s acceleration settings.',
         'Export G-code (the G-code icon at the end of the toolbar, or Menu → Export G-code) saves a file for SD cards or other senders.',
+        'Pricing, in the side panel in Preview, works out how many pieces fit on a sheet, what each costs to make, a suggested retail price after markup and fees, the profit, and what you earn per hour. Name it and Save to keep it as a product; products stay in this browser.',
         'How a photo engraves is set in Design: select it and the Layers panel shows its layer’s dithering, line density, brightness, contrast, gamma, speed, power and scan direction, and the bed shows the dithered result as you change them. Reset tone puts brightness, contrast, gamma, threshold and invert back. If other images share the layer, Give this image its own settings in the Image section moves it to a copy of the layer.',
         'Bitmap mode (next to Design and Preview) separates colors and shows each photo beside its engraving; the engraving settings stay in Design. Open it on one image by double-clicking the image, pressing Enter with it selected, or clicking Edit image in its settings. Done takes you back to Design.',
         'In Bitmap mode, Separate removes backgrounds and splits a photo into layers. Click colors on the image, or drag across a gradient to pick its whole range. Subtract picks (the Subtract switch, or hold Alt) take colors back out of the selection. Then erase them to transparency, keep only them, or move them to a new layer. Repeat to peel foreground, midground and background apart.',
@@ -161,6 +163,7 @@
         'Save writes a .olaser file with all images inside. Open it on any computer.',
         'Machine profiles export and import as .json files.',
         'Print template prints the design at actual size for test fits and alignment.',
+        'Preferences sets millimetres or inches. Projects, profiles and G-code always store millimetres, so files open the same either way.',
       ],
     },
     {

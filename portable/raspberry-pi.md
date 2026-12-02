@@ -44,6 +44,13 @@ for LaserPecker engravers. Close the window to quit. There is no Node.js or
 Python runtime dependency. `python3 setup.py --cli` adds a menu shortcut that
 starts it without a terminal.
 The server listens only on this Pi; it does not expose the app over your LAN.
+The one exception is **Scan art with phone**: while its dialog is open, a small
+camera page listens on port 5191 of your local network for a one-time link (see
+[Scan art with your phone](README.md#scan-art-with-your-phone)).
+
+The workspace fits screens down to 800 × 480, such as the official 7-inch
+touchscreen. Below 1,024 pixels wide, Menu and Connect laser show as icons;
+below 900, the Machine panel opens over the left of the bed.
 
 ## Connect the laser
 

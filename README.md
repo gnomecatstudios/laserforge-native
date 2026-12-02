@@ -61,7 +61,7 @@ Run `uname -m` in Terminal to choose the matching package:
 - `aarch64`: [portable ZIP](https://github.com/gnomecatstudios/laserforge-native/releases/download/v3.0.22/LaserForge-Portable-RPi-ARM64-v3.0.22.zip).
 - `armv6l`, `armv7l`, or `armv8l`: [portable ZIP](https://github.com/gnomecatstudios/laserforge-native/releases/download/v3.0.22/LaserForge-Portable-RPi-ARM32-v3.0.22.zip).
 
-For a portable ZIP, extract it and use the same launcher commands as Linux. A desktop environment and Chromium (included in desktop Raspberry Pi OS) must already be installed. See the [Raspberry Pi guide](./portable/raspberry-pi.md) for architecture and USB access troubleshooting.
+For a portable ZIP, extract it and use the same launcher commands as Linux. A desktop environment and Chromium (included in desktop Raspberry Pi OS) must already be installed. The workspace fits screens down to 800 × 480, such as the official 7-inch touchscreen. See the [Raspberry Pi guide](./portable/raspberry-pi.md) for architecture and USB access troubleshooting.
 
 ### Update popup
 
@@ -74,12 +74,13 @@ See the [current feature inventory and proposed future work](docs/features.md) f
 Laser Forge designs, previews and runs jobs on GRBL laser engravers and cutters. Open the app in Chrome or Edge, plug in your laser over USB, and go. No account is needed. The portable version includes the app for offline use.
 
 - **Connect over Web Serial** to GRBL 1.1, grblHAL and FluidNC machines, or practise on the built-in virtual machine.
-- **Import art**: SVG and DXF at their real size, PNG, JPEG, WebP, AVIF, BMP and GIF. Drag files anywhere onto the app.
+- **Import art**: SVG and DXF at their real size, PNG, JPEG, WebP, AVIF, BMP and GIF. Drag files anywhere onto the app. **Import a drawing** (Ctrl+Alt+I) cleans a photo of pen or marker lines down to just the ink, and **Scan art with phone** (the QR icon, or the Menu) adds photos taken on a phone on the same Wi-Fi.
 - **Layers** in line, fill and image modes, with speed, power, passes, kerf offset, fill angle, cross-hatch and overscan.
 - **Material presets** for engraving and cutting: LaserPecker's own tables per model, and published diode and CO₂ settings by laser power.
 - **Material test grids** that burn a labelled square for every mix of two settings (power, speed, passes or line interval), to find the right ones for a new material.
 - **Image tracing** that turns logos, line art and photos into clean vector layers to cut or engrave, with a live preview.
 - **Photo engraving** with Floyd–Steinberg, Atkinson, Jarvis, Stucki, Bayer, threshold and grayscale, previewed live on the bed.
+- **Color separation** in Bitmap mode: pick colors on an image, or drag across a range, then erase them, keep only them or move them to a new layer, with their own tolerance and soft edges. Select background keys out the backdrop; repeat to split a photo into foreground and background layers.
 - **Depth maps for 3D relief engraving** in Depth mode, between Bitmap and Preview: turn a photo's tones into heights, or raise a logo from its outline as domes, bevels or V-carved lettering, with smoothing, a depth curve and terraces. A lit relief preview shows the carving before it burns, and Add to design puts the map over the image on its own Grayscale layer.
 - **Text in any Google Font**, an installed system font or your own TTF, OTF or WOFF files, picked from a searchable list with live previews and burned as clean vector outlines. Bangla, Devanagari, Arabic and other scripts are shaped with HarfBuzz.
 - **Outline tool** that draws one cut line around a selection at any offset: a logo and its key-ring hole get a single outline.
@@ -97,7 +98,10 @@ Laser Forge designs, previews and runs jobs on GRBL laser engravers and cutters.
 - **Text on a path** places editable text on a selected single-path vector, with start/baseline offsets and reverse direction. Text follows edits and transforms to the linked guide; deleting the guide retains its last baseline. Older projects with copied baselines keep their original behavior.
 - **Shape library** with stars, gears, arrows, hearts, callouts and more, each with adjustable parameters, plus rectangle, ellipse and measure tools.
 - **Exact placement** with X, Y, W, H and angle fields, a 9-point anchor, and smart guides that snap dragged art to other objects and the bed.
+- **Millimetres or inches**, chosen in Preferences. Projects, machine profiles and G-code always store millimetres.
+- **Keyboard shortcuts** for every tool (V select, N nodes, B draw path, H pan, R rectangle, E ellipse, S shapes, T text, M measure, O outline) and the usual commands. Press **?** for the full list.
 - **Preview** every burn and travel move, scrub through the job, and see a time estimate.
+- **Pricing calculator** beside Preview: how many pieces fit on a sheet (with a layout preview), cost per piece, a suggested retail price (cost × markup, plus fees), profit, and what you earn per hour. Pricing machine profiles (an OMTech K40 Plus to start) and product presets stay in this browser.
 - **Run jobs** with framing (once or looping, laser off or at low power), a visual pre-flight check, pause, resume, live speed and power overrides, and a Stop button that is always on screen (Esc works too).
 - **Machine control**: jog pad, homing, set origin, alarm help, an always-visible console of every line sent and received, and a `$$` settings editor with backup and restore.
 - **70+ machine presets** from Ortur, Sculpfun, Atomstack, Two Trees, Creality and more, with automatic detection when you connect.
