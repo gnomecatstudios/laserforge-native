@@ -297,7 +297,7 @@ export const TOUR_STEPS: TourStep[] = [
     body: 'Jog, home and set origins. The console shows every line sent and received.',
     art: 'machine',
     points: [
-      { icon: Crosshair, text: 'Jog pad with 0.1 to 50 mm steps, Home and Set origin' },
+      { icon: Crosshair, text: 'Jog pad with 0.1 to 50 mm steps and Home; Set origin under Job origin' },
       {
         icon: Terminal,
         text: 'Console shows every line to and from the laser, with history and log download',
