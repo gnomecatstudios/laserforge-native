@@ -63,6 +63,8 @@ export class Editor {
   /** Bumps on every history change so canUndo/canRedo stay reactive. */
   private historyTick = $state(0);
   private history = new History<Project>();
+  /** The selection each project snapshot was left with, so undo and redo bring it back too. */
+  private selections = new WeakMap<Project, ReadonlySet<Id>>();
 
   get canUndo(): boolean {
     void this.historyTick;
@@ -91,7 +93,10 @@ export class Editor {
     );
     if (next === current) return;
     // `record: false` is for derived data (text outlines) that follows an edit already on the stack.
-    if (options.record !== false) this.history.record(current, options.coalesce ?? null);
+    if (options.record !== false) {
+      this.history.record(current, options.coalesce ?? null);
+      this.selections.set(current, this.selection);
+    }
     this.project = { ...next, updatedAt: new Date().toISOString() };
     this.dirty = true;
     this.historyTick++;
@@ -105,14 +110,20 @@ export class Editor {
 
   undo(): void {
     if (!this.project) return;
-    const previous = this.history.undo(this.project);
-    if (previous) this.restore(previous);
+    const current = this.project;
+    const previous = this.history.undo(current);
+    if (!previous) return;
+    this.selections.set(current, this.selection);
+    this.restore(previous);
   }
 
   redo(): void {
     if (!this.project) return;
-    const next = this.history.redo(this.project);
-    if (next) this.restore(next);
+    const current = this.project;
+    const next = this.history.redo(current);
+    if (!next) return;
+    this.selections.set(current, this.selection);
+    this.restore(next);
   }
 
   private restore(project: Project): void {
@@ -120,6 +131,14 @@ export class Editor {
     this.dirty = true;
     this.historyTick++;
     this.pruneSelection();
+    // In Design, the selection comes back with the step: undoing a delete selects what came
+    // back. Bitmap and Depth keep the image they are open on.
+    const selection = this.selections.get(project);
+    if (!selection || this.view !== 'design') return;
+    const ids = new Set(project.objects.map((o) => o.id));
+    this.selection = new Set([...selection].filter((id) => ids.has(id) && this.inScope(id)));
+    const first = project.objects.find((o) => this.selection.has(o.id));
+    if (first) this.activeLayerId = first.layerId;
   }
 
   private pruneSelection(): void {
@@ -198,6 +217,8 @@ export class Editor {
   }
 
   select(ids: Iterable<Id>, mode: 'replace' | 'toggle' | 'add' = 'replace'): void {
+    // A new selection starts a new undo step: nudging one object, then another, is two steps.
+    this.history.seal();
     const next = mode === 'replace' ? new Set<Id>() : new Set(this.selection);
     const expanded = new Set<Id>();
     for (const id of ids) {
@@ -259,7 +280,9 @@ export class Editor {
   }
 
   clearSelection(): void {
-    if (this.selection.size) this.selection = new Set();
+    if (!this.selection.size) return;
+    this.history.seal();
+    this.selection = new Set();
   }
 
   /**

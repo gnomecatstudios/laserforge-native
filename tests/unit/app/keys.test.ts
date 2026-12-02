@@ -69,3 +69,24 @@ describe('digit shortcuts', () => {
     expect(matches({ ...ev('0', { meta: true }), code: 'Digit0' }, 'Mod+0', true)).toBe(true);
   });
 });
+
+describe('letter shortcuts on other keyboard layouts', () => {
+  const at = (key: string, code: string, mods: Partial<{ ctrl: boolean; shift: boolean }> = {}) => ({
+    ...ev(key, mods),
+    code,
+  });
+
+  it('answers Ctrl+Z on Cyrillic, Greek and Bangla layouts by the physical key', () => {
+    expect(matches(at('я', 'KeyZ', { ctrl: true }), 'Mod+Z', false)).toBe(true);
+    expect(matches(at('ζ', 'KeyZ', { ctrl: true }), 'Mod+Z', false)).toBe(true);
+    expect(matches(at('Я', 'KeyZ', { ctrl: true, shift: true }), 'Mod+Shift+Z', false)).toBe(true);
+    expect(matches(at('এ', 'KeyZ', { ctrl: true }), 'Mod+Z', false)).toBe(true);
+    expect(matches(at('я', 'KeyZ', { ctrl: true }), 'Mod+Y', false)).toBe(false);
+    expect(matches(at('я', 'KeyZ', { ctrl: true, shift: true }), 'Mod+Z', false)).toBe(false);
+  });
+
+  it('keeps Latin layouts on their own letters (AZERTY Z is where QWERTY has W)', () => {
+    expect(matches(at('z', 'KeyW', { ctrl: true }), 'Mod+Z', false)).toBe(true);
+    expect(matches(at('w', 'KeyZ', { ctrl: true }), 'Mod+Z', false)).toBe(false);
+  });
+});

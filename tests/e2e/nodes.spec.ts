@@ -95,8 +95,11 @@ test('selecting a node and pressing Delete removes only that node', async ({ pag
     .click({ modifiers: ['Alt'] });
   await expect(page.getByTestId('path-node')).toHaveCount(0);
   await expect(page.getByTestId('status-bar')).toContainText('0 objects');
+  // Undo brings the object back selected, so its nodes show again.
   await page.keyboard.press('ControlOrMeta+z');
-  await expect(page.getByTestId('status-bar')).toContainText('1 object');
+  await expect(page.getByTestId('path-node')).toHaveCount(2);
+  await page.keyboard.press('ControlOrMeta+z');
+  await expect(page.getByTestId('path-node')).toHaveCount(3);
 });
 
 test('Delete in the node tool with no nodes picked never removes the object', async ({ page }) => {
@@ -223,4 +226,6 @@ test('box-picking every node of a shape and pressing Delete removes the shape', 
   await expect(page.getByTestId('status-bar')).toContainText('0 objects');
   await page.keyboard.press('ControlOrMeta+z');
   await expect(page.getByTestId('status-bar')).toContainText('1 object');
+  await expect(nodes).toHaveCount(8);
+  await expect(picked(page)).toHaveCount(0);
 });

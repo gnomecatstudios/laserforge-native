@@ -56,7 +56,15 @@ export function matches(event: KeyLike, spec: string, apple = isApple()): boolea
   // Shift changes printable keys ("?" is Shift+/), so only enforce it for letters and named keys.
   const shiftMatters = combo.key.length > 1 || /[a-z]/.test(combo.key);
   if (shiftMatters && event.shiftKey !== combo.shift) return false;
-  return key === combo.key;
+  if (key === combo.key) return true;
+  // Non-Latin layouts (Cyrillic, Greek, Bangla, ...) type their own letter, so Ctrl+Z arrives as
+  // Ctrl+я. Fall back to the physical key then; Latin layouts such as AZERTY keep their letters.
+  return (
+    /^[a-z]$/.test(combo.key) &&
+    typed.length === 1 &&
+    !/^[\x20-\x7e]$/.test(typed) &&
+    event.code === `Key${combo.key.toUpperCase()}`
+  );
 }
 
 /** Human label: ⌘⇧S on Apple platforms, Ctrl+Shift+S elsewhere. */
