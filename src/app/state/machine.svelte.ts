@@ -42,7 +42,6 @@ import { frameOptions } from './frame.svelte';
 import { planFrame } from '../lib/frame-plan';
 import { profiles } from './profiles.svelte';
 import { playJobSound, type JobSound } from '../lib/job-sounds';
-import { lengthNumber, lengthUnit } from '../lib/units';
 
 const CONSOLE_UI_LIMIT = 2000;
 
@@ -497,25 +496,19 @@ class MachineController {
     }
   }
 
-  /** Sets the project's user origin to the current head position. */
+  /** Sets the project's user origin to the current head position. The Job origin row shows it. */
   setUserOriginHere(): void {
     const position = this.position;
     if (!position || !editor.project) return;
-    editor.commit((p) => setJobSettings(p, { origin: 'user-origin', userOrigin: position }));
-    const units = preferences.value.units;
-    toast.success(
-      `Origin set to ${lengthNumber(position.x, units)}, ${lengthNumber(position.y, units)} ${lengthUnit(units)}`,
-    );
+    editor.commit((p) => setJobSettings(p, { userOrigin: position }));
   }
 
-  /** Moves to the user origin (or 0,0) with the laser off. */
+  /** Moves to the user origin with the laser off. */
   async goToOrigin(): Promise<void> {
+    const target = editor.project?.jobSettings.userOrigin;
+    if (!target) return;
     const driver = this.guard();
     if (!driver) return;
-    const target =
-      editor.project?.jobSettings.origin === 'user-origin'
-        ? (editor.project.jobSettings.userOrigin ?? { x: 0, y: 0 })
-        : { x: 0, y: 0 };
     const feed = profiles.active.defaultJogSpeed;
     await this.sendManual(`$J=G90 G21 X${target.x.toFixed(3)} Y${target.y.toFixed(3)} F${Math.round(feed)}`);
   }

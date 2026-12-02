@@ -551,3 +551,8 @@ is `cam/raster/depth.ts`; it runs on the preview worker.
   home, nobody would turn it off. Frame now homes only when the machine has not homed since it
   connected or reset (Absolute or G-code jobs, firmware `$22=1`); once homed, frames start at once.
   The stored preference is dropped on load.
+- **The User origin block says each thing once.** Set origin here no longer toasts the
+  coordinates the row beside the select already shows, and no longer switches the origin to User
+  (it only appears under User). Go to origin goes to the user origin only, and is disabled until
+  one is set rather than falling back to machine 0,0. The block is hidden while a job runs, so its
+  buttons need no running check of their own.

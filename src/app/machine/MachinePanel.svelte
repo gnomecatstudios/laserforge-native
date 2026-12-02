@@ -79,7 +79,7 @@
           </select>
         </span>
       </div>
-      {#if jobSettings.origin !== 'absolute'}
+      {#if jobSettings.origin === 'user-origin'}
         <div class="origin">
           <AnchorPicker
             size="md"
@@ -92,7 +92,6 @@
               <button
                 type="button"
                 class="btn small"
-                disabled={running}
                 title="Use the laser's current position as the job origin"
                 onclick={() => machine.setUserOriginHere()}
                 data-testid="set-origin"><Flag size={14} />Set origin here</button
@@ -100,9 +99,12 @@
               <button
                 type="button"
                 class="btn small"
-                disabled={running}
-                title="Move the laser to the job origin with the laser off"
-                onclick={() => machine.goToOrigin()}><LocateFixed size={14} />Go to origin</button
+                disabled={!jobSettings.userOrigin}
+                title={jobSettings.userOrigin
+                  ? 'Move the laser to the job origin with the laser off'
+                  : 'Set an origin first'}
+                onclick={() => machine.goToOrigin()}
+                data-testid="go-to-origin"><LocateFixed size={14} />Go to origin</button
               >
             </div>
           {/if}

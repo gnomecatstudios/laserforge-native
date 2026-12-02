@@ -310,7 +310,12 @@ test('the Job origin is one compact row with Absolute and User; only User shows 
 
   await select.selectOption('user-origin');
   await expect(page.getByRole('button', { name: /^Job anchor/ })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Go to origin' })).toBeVisible();
+  // Nothing to go to until an origin is set.
+  const goTo = page.getByTestId('go-to-origin');
+  await expect(goTo).toBeDisabled();
   await page.getByTestId('set-origin').click();
+  // The row shows the origin; no toast repeats it.
   await expect(page.getByTestId('job-origin')).toContainText('0.000, 0.000');
+  await expect(page.getByText(/Origin set to/)).toHaveCount(0);
+  await expect(goTo).toBeEnabled();
 });
