@@ -178,68 +178,68 @@
     class="icon-btn tool"
     aria-label="Unite closed shapes"
     data-testid="tool-unite"
-    disabled={!designing || booleanSelectionIssue() !== null}
-    title={booleanSelectionIssue() ?? 'Union closed shapes (Ctrl+Shift+U)'}
+    disabled={!designing || booleanSelectionIssue('union') !== null}
+    title={booleanSelectionIssue('union') ?? 'Union closed shapes and images (Ctrl+Shift+U)'}
     onclick={uniteSelection}><Combine size={18} /></button
   >
-    <Popover.Root bind:open={ui.simplifyOpen}>
-      <Popover.Trigger
-        class="icon-btn tool"
-        aria-label="Simplify path"
-        disabled={!designing || !vectors.length}
-        data-testid="tool-simplify"
-      >
-        <Spline size={18} />
-      </Popover.Trigger>
-      <Popover.Portal>
-        <Popover.Content class="ol-menu simplify-menu" side="bottom" align="start" sideOffset={8}>
-          <strong>Simplify path</strong>
-          <label for="simplify-tolerance">Tolerance (mm): {tolerance.toFixed(2)}</label>
-          <input id="simplify-tolerance" type="range" min="0.01" max="1" step="0.01" bind:value={tolerance} />
-          <span data-testid="simplify-count">Nodes: {before} → {after}</span>
-          <svg
-            viewBox={previewBox}
-            width="232"
-            height="150"
-            role="img"
-            aria-label="Path simplification preview"
-          >
-            {#each previewOriginal as line, i (i)}
-              <polyline
-                points={[...line.points, ...(line.closed ? line.points.slice(0, 1) : [])]
-                  .map((p) => `${p.x},${p.y}`)
-                  .join(' ')}
-                fill="none"
-                stroke="currentColor"
-                opacity="0.3"
-                stroke-width="3"
-                vector-effect="non-scaling-stroke"
-              />
-            {/each}
-            {#each previewResult as line, i (i)}
-              <polyline
-                points={[...line.points, ...(line.closed ? line.points.slice(0, 1) : [])]
-                  .map((p) => `${p.x},${p.y}`)
-                  .join(' ')}
-                fill="none"
-                stroke="currentColor"
-                stroke-width="1"
-                vector-effect="non-scaling-stroke"
-              />
-            {/each}
-          </svg>
-          <span>Original in gray; simplified in foreground. Preview only until Apply.</span>
-          <span
-            >Open and closed paths. Sharp polyline corners are kept; compatible Bézier segments merge within
-            the tolerance.</span
-          >
-          <button type="button" class="btn" onclick={() => (ui.simplifyOpen = false)}>Cancel</button>
-          <button type="button" class="btn start" disabled={after >= before} onclick={applySimplification}
-            >Apply simplification</button
-          >
-        </Popover.Content>
-      </Popover.Portal>
-    </Popover.Root>
+  <Popover.Root bind:open={ui.simplifyOpen}>
+    <Popover.Trigger
+      class="icon-btn tool"
+      aria-label="Simplify path"
+      disabled={!designing || !vectors.length}
+      data-testid="tool-simplify"
+    >
+      <Spline size={18} />
+    </Popover.Trigger>
+    <Popover.Portal>
+      <Popover.Content class="ol-menu simplify-menu" side="bottom" align="start" sideOffset={8}>
+        <strong>Simplify path</strong>
+        <label for="simplify-tolerance">Tolerance (mm): {tolerance.toFixed(2)}</label>
+        <input id="simplify-tolerance" type="range" min="0.01" max="1" step="0.01" bind:value={tolerance} />
+        <span data-testid="simplify-count">Nodes: {before} → {after}</span>
+        <svg
+          viewBox={previewBox}
+          width="232"
+          height="150"
+          role="img"
+          aria-label="Path simplification preview"
+        >
+          {#each previewOriginal as line, i (i)}
+            <polyline
+              points={[...line.points, ...(line.closed ? line.points.slice(0, 1) : [])]
+                .map((p) => `${p.x},${p.y}`)
+                .join(' ')}
+              fill="none"
+              stroke="currentColor"
+              opacity="0.3"
+              stroke-width="3"
+              vector-effect="non-scaling-stroke"
+            />
+          {/each}
+          {#each previewResult as line, i (i)}
+            <polyline
+              points={[...line.points, ...(line.closed ? line.points.slice(0, 1) : [])]
+                .map((p) => `${p.x},${p.y}`)
+                .join(' ')}
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1"
+              vector-effect="non-scaling-stroke"
+            />
+          {/each}
+        </svg>
+        <span>Original in gray; simplified in foreground. Preview only until Apply.</span>
+        <span
+          >Open and closed paths. Sharp polyline corners are kept; compatible Bézier segments merge within the
+          tolerance.</span
+        >
+        <button type="button" class="btn" onclick={() => (ui.simplifyOpen = false)}>Cancel</button>
+        <button type="button" class="btn start" disabled={after >= before} onclick={applySimplification}
+          >Apply simplification</button
+        >
+      </Popover.Content>
+    </Popover.Portal>
+  </Popover.Root>
   <div class="rule"></div>
   <button
     type="button"

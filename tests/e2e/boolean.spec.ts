@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { newProject, prepare, dragOnCanvas } from './helpers';
+import { dragOnCanvas, importFile, newProject, prepare } from './helpers';
 test.beforeEach(async ({ page }) => {
   await prepare(page);
   await newProject(page);
@@ -148,4 +148,57 @@ test('the shortcut items are disabled with nothing selected', async ({ page }) =
   await rightClick(page, 0.8, 0.8);
   for (const id of ['menu-union', 'menu-simplify', 'menu-outline'])
     await expect(page.getByTestId(id)).toHaveAttribute('data-disabled');
+});
+
+test('an image first is clipped to a shape by Intersect, without tracing; Union explains why it is off', async ({
+  page,
+}) => {
+  await importFile(page, 'portrait.png');
+  const field = (id: string) => page.getByTestId(id);
+  const value = async (id: string) => Number(await field(id).inputValue());
+  // The photo is selected once it is placed; read its frame only then.
+  await expect(page.getByTestId('image-inspector')).toBeVisible();
+  await expect.poll(() => value('sel-w')).toBeGreaterThan(0);
+  const [x, y, w] = [await value('sel-x'), await value('sel-y'), await value('sel-w')];
+
+  // A rectangle over the left half of the photo.
+  await page.getByTestId('tool-rect').click();
+  await dragOnCanvas(page, [0.1, 0.1], [0.2, 0.2]);
+  // Each edit is checked, and retried if the field re-rendered under it, so the rectangle
+  // really sits on the photo before the Boolean operation.
+  for (const [id, v] of [
+    ['sel-w', w / 2],
+    ['sel-x', x],
+    ['sel-y', y],
+  ] as const) {
+    await expect(async () => {
+      await field(id).fill(String(v));
+      await field(id).press('Enter');
+      expect(await value(id)).toBeCloseTo(v, 2);
+    }).toPass({ timeout: 10_000 });
+  }
+  expect([await value('sel-x'), await value('sel-y'), await value('sel-w')]).toEqual([
+    expect.closeTo(x, 2),
+    expect.closeTo(y, 2),
+    expect.closeTo(w / 2, 2),
+  ]);
+  await page.getByTestId('tool-select').click();
+  // Select all keeps the stacking order, so the photo comes first.
+  await page.keyboard.press('ControlOrMeta+a');
+  // The photo is placed in the middle of the bed; right-clicking it keeps the selection.
+  await rightClick(page, 0.5, 0.5);
+  await expect(page.getByTestId('menu-union')).toHaveAttribute('data-disabled');
+  await expect(page.getByTestId('menu-union')).toHaveAttribute('title', /Select a shape first/);
+  await page.keyboard.press('Escape');
+  await expect(menu(page)).toHaveCount(0);
+
+  await page.keyboard.press('ControlOrMeta+Shift+i');
+  // The pixels are worked out on the preview worker, which may still be busy with the photo.
+  await expect(page.getByTestId('status-bar')).toContainText('1 object', { timeout: 15_000 });
+  // Still an image, now half as wide and where the left half was.
+  await expect(page.getByTestId('image-inspector')).toBeVisible();
+  await expect.poll(() => value('sel-w')).toBeCloseTo(w / 2, 1);
+  expect(await value('sel-x')).toBeCloseTo(x, 1);
+  await page.keyboard.press('ControlOrMeta+z');
+  await expect(page.getByTestId('status-bar')).toContainText('2 objects');
 });

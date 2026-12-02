@@ -85,7 +85,7 @@ Laser Forge designs, previews and runs jobs on GRBL laser engravers and cutters.
 - **Outline tool** that draws one cut line around a selection at any offset: a logo and its key-ring hole get a single outline.
 - **Node editor**: draw paths node by node (B): click for a corner, drag for a Bézier curve, click the first node to close a shape, Backspace to take back a node. Double-click a vector or use N to adjust endpoints and Bézier handles, and unite selected closed shapes. In node mode, click a segment to insert a node; Bézier curves split without changing shape. Enter finishes an open path; Esc cancels.
 - **Reference images and tracing by hand**: tag any image as a reference (Image section or right-click) and it shows faded under your art at the opacity you pick, on its own Reference layer. A reference never burns, frames or prints. **Trace by hand** brings out the pen over it and keeps it out from one outline to the next, so you can redraw a photo or sketch as clean cut or score lines, node by node.
-- **Canvas context menu and Boolean operations**: right-click for Cut, Copy, Paste, Duplicate, Boolean and Delete. Union, Subtract, Intersect and Exclude (XOR) support transformed closed vectors, compound holes and one-step undo. Subtract uses the first-selected object as its base. [Shortcuts and details](#canvas-context-menu-and-boolean-operations).
+- **Canvas context menu and Boolean operations**: right-click for Cut, Copy, Paste, Duplicate, Boolean and Delete. Union, Subtract, Intersect and Exclude (XOR) support transformed closed vectors, text, compound holes and one-step undo. Images work without tracing: Intersect clips a photo to a shape and Subtract cuts shapes out of it. Subtract uses the first-selected object as its base. [Shortcuts and details](#canvas-context-menu-and-boolean-operations).
 - **Path simplification** reduces nodes in selected open or closed paths with a tolerance in millimetres, an original/result preview and one-step undo. Sharp polyline corners are retained, and compatible Bézier segments merge while bounding the shape error in bed millimetres. For raster images, Simplify opens image tracing with smoothness and corner controls, a live outline preview, and the original image kept by default.
 - **Arc text slider** bends editable text upward or downward from −180° to 180°; 0° restores straight text.
 - **Rotated image engraving** follows the image at any angle, with physical DPI and laser-off overscan preserved. Scan direction is relative to the image.
@@ -219,8 +219,15 @@ Right-click the design canvas for Cut, Copy, Paste, Duplicate, Boolean and Delet
 Right-clicking an unselected object selects it; right-clicking a selected object keeps
 the group. Empty space clears selection and offers Paste. Use arrows, Enter and Escape
 to navigate or dismiss the menu. Boolean actions require at least two visible, unlocked
-vector objects with closed, nondegenerate paths. Hover the disabled Boolean entry for
-an explanation. Convert images or text to vectors first; open paths are never closed implicitly.
+shapes with closed, nondegenerate paths, text, or images. Hover a disabled Boolean entry for
+an explanation. Open paths are never closed implicitly.
+
+Images take part without tracing. When a shape or text comes first, an image counts as its
+frame (its rectangle on the bed) and the result is a vector. When an image comes first, it
+stays an image: Intersect clips it to the shapes (a photo in a circle, say) and Subtract cuts
+them out of it. Pixels outside the result become transparent, which never burns, and the image
+is cropped to what is left. Union and Exclude are off with an image first, because an image
+can't grow past its frame.
 
 | Operation | Shortcut | Result |
 | --- | --- | --- |

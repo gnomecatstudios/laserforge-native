@@ -1,5 +1,6 @@
-import { beforeEach, expect, it } from 'vitest';
+import { beforeEach, expect, it, vi } from 'vitest';
 import {
+  apply,
   flattenPaths,
   IDENTITY,
   multiply,
@@ -12,10 +13,26 @@ import {
   booleanPaths,
   createProject,
   defaultLayer,
+  imageBooleanRegion,
+  type ImageObject,
+  type SceneObject,
   type VectorObject,
 } from 'libopenlaser/project';
+import type { MaskRequest, MaskResult } from '$lib/workers/protocol';
 import { editor } from '../../../src/app/state/editor.svelte';
 import { booleanSelection, booleanSelectionIssue } from '../../../src/app/unite';
+import { placeImageBoolean, ringsInImage } from '../../../src/app/lib/image-boolean';
+
+const mask = vi.hoisted(() => ({
+  requests: [] as unknown[],
+  result: null as unknown,
+}));
+vi.mock('../../../src/app/lib/cam-client', () => ({
+  maskImageInWorker: async (request: unknown) => {
+    mask.requests.push(request);
+    return mask.result;
+  },
+}));
 
 function square(id: string, x = 0, y = 0, size = 10): VectorObject {
   return {
@@ -39,9 +56,24 @@ function square(id: string, x = 0, y = 0, size = 10): VectorObject {
     ],
   };
 }
+/** A 20 × 10 mm image of 40 × 20 px, its bottom-left corner at (x, y). */
+function photo(id: string, x = 0, y = 0): ImageObject {
+  return {
+    id,
+    name: `${id}.jpg`,
+    kind: 'image',
+    layerId: 'photos',
+    visible: true,
+    locked: false,
+    transform: [1, 0, 0, 1, x, y],
+    assetId: `${id}-asset`,
+    width: 20,
+    height: 10,
+  };
+}
 const area = (paths: ReturnType<typeof booleanPaths>) =>
   Math.abs(flattenPaths(paths, IDENTITY).reduce((sum, p) => sum + signedArea(p.points), 0));
-const project = (objects = [square('a'), square('b', 5)]) => ({
+const project = (objects: SceneObject[] = [square('a'), square('b', 5)]) => ({
   ...createProject(),
   layers: [defaultLayer({ id: 'layer', mode: 'line' })],
   objects,
@@ -120,7 +152,8 @@ it('rejects open, empty, nonfinite, degenerate, unsupported and locked operands'
     expect(() => booleanPaths([square('a'), object], 'union')).toThrow();
   expect(() =>
     booleanPaths([square('a'), { ...square('b'), kind: 'image' } as unknown as VectorObject], 'union'),
-  ).toThrow(/vector/);
+  ).toThrow(/invalid size/);
+  expect(() => booleanPaths([square('a'), { ...photo('p'), width: 0 }], 'union')).toThrow(/no area/);
 });
 it('uses selection order and preserves the base layer, properties, unrelated objects and input', () => {
   const a = square('a');
@@ -207,4 +240,149 @@ it('rejects invisible layers and repeated operands atomically', () => {
   p.layers[0].visible = false;
   expect(() => booleanObjects(p, ['a', 'b'], 'union', 'result')).toThrow(/visible/);
   expect(() => booleanObjects(project(), ['a', 'a'], 'union', 'result')).toThrow(/distinct/);
+});
+
+// ---------------------------------------------------------------- images
+
+const ringsArea = (rings: { x: number; y: number }[][]) =>
+  Math.abs(rings.reduce((sum, ring) => sum + signedArea(ring), 0));
+function photoProject(objects: (VectorObject | ImageObject)[]) {
+  const images = objects.filter((o): o is ImageObject => o.kind === 'image');
+  return {
+    ...project(objects),
+    layers: [defaultLayer({ id: 'layer', mode: 'line' }), defaultLayer({ id: 'photos', mode: 'image' })],
+    assets: Object.fromEntries(
+      images.map((o) => [
+        o.assetId,
+        { id: o.assetId, mime: 'image/jpeg', name: o.name, data: new Blob([]), widthPx: 40, heightPx: 20 },
+      ]),
+    ),
+  };
+}
+
+it('takes images by their frame when a shape comes first, without tracing them', () => {
+  // The 10 × 10 square at (0, 0) and the 20 × 10 frame at (5, 0) overlap in 5 × 10.
+  expect(area(booleanPaths([square('a'), photo('p', 5)], 'union'))).toBeCloseTo(250);
+  expect(area(booleanPaths([square('a'), photo('p', 5)], 'subtract'))).toBeCloseTo(50);
+  expect(area(booleanPaths([square('a'), photo('p', 5)], 'intersect'))).toBeCloseTo(50);
+  expect(area(booleanPaths([square('a'), photo('p', 5)], 'exclude'))).toBeCloseTo(200);
+  const rotated = { ...photo('r'), transform: multiply(rotationAbout(30, 0, 0), [2, 0, 0, 1, 0, 0]) };
+  expect(area(booleanPaths([rotated, square('big', -100, -100, 200)], 'intersect'))).toBeCloseTo(400, 1);
+  const result = booleanObjects(photoProject([square('a'), photo('p', 5)]), ['a', 'p'], 'union', 'r');
+  expect(result.object).toMatchObject({ kind: 'vector', layerId: 'layer' });
+  expect(result.project.objects.map((o) => o.id)).toEqual(['r']);
+});
+
+it('an image that comes first keeps what is inside the result: Subtract and Intersect only', () => {
+  // The 10 × 10 square at (15, 0) covers the right 5 × 10 of the 20 × 10 frame.
+  const cut = imageBooleanRegion([photo('p'), square('a', 15, 0, 10)], 'subtract');
+  expect(ringsArea(cut.rings)).toBeCloseTo(150);
+  expect(cut.whole).toBe(false);
+  const clip = imageBooleanRegion([photo('p'), square('a', 15, 0, 10)], 'intersect');
+  expect(ringsArea(clip.rings)).toBeCloseTo(50);
+  // A shape that covers the image, or misses it, leaves the image whole.
+  expect(imageBooleanRegion([photo('p'), square('a', -5, -5, 40)], 'intersect').whole).toBe(true);
+  expect(imageBooleanRegion([photo('p'), square('a', 50, 50)], 'subtract').whole).toBe(true);
+  expect(imageBooleanRegion([photo('p'), square('a', 50, 50)], 'intersect').rings).toEqual([]);
+  for (const op of ['union', 'exclude'] as const)
+    expect(() => imageBooleanRegion([photo('p'), square('a')], op)).toThrow(/can't grow an image/);
+  expect(() => booleanObjects(photoProject([photo('p'), square('a')]), ['p', 'a'], 'subtract', 'r')).toThrow(
+    /stays an image/,
+  );
+});
+
+it('says why Union and Exclude are unavailable when an image comes first', () => {
+  editor.open(photoProject([photo('p'), square('a', 5)]));
+  editor.select(['p', 'a']);
+  expect(booleanSelectionIssue()).toBeNull();
+  expect(booleanSelectionIssue('subtract')).toBeNull();
+  expect(booleanSelectionIssue('intersect')).toBeNull();
+  expect(booleanSelectionIssue('union')).toMatch(/Select a shape first/);
+  expect(booleanSelectionIssue('exclude')).toMatch(/can't grow an image/);
+  // With the shape first the image is its frame, so every operation works.
+  editor.select(['a', 'p']);
+  expect(booleanSelectionIssue('union')).toBeNull();
+  const before = editor.project;
+  expect(booleanSelection('union')).toBe(true);
+  expect(editor.project).not.toBe(before);
+});
+
+it('maps bed-space rings into the image, where its pixels are laid out', () => {
+  const image = { ...photo('p'), transform: multiply(translation(30, 40), [2, 0, 0, 2, 0, 0]) };
+  const [ring] = ringsInImage(image, [
+    [
+      { x: 30, y: 40 },
+      { x: 50, y: 40 },
+      { x: 50, y: 60 },
+    ],
+  ]);
+  expect(ring).toEqual([
+    { x: 0, y: 0 },
+    { x: 10, y: 0 },
+    { x: 10, y: 10 },
+  ]);
+});
+
+it('puts what is left of the image in its place, cropped, and uses up the other operands', () => {
+  const p = photoProject([square('before', 40), photo('p', 10, 20), square('a'), square('after', 60)]);
+  const result: MaskResult = {
+    sourceWidth: 40,
+    sourceHeight: 20,
+    // Columns 10–29 and rows 0–9 of the 40 × 20 px image.
+    part: { x: 10, y: 0, width: 20, height: 10, blob: new Blob([]) },
+  };
+  const { project: next, object } = placeImageBoolean(p, ['p', 'a'], result, 'intersect', {
+    object: 'r',
+    asset: 'ra',
+  });
+  expect(next.objects.map((o) => o.id)).toEqual(['before', 'r', 'after']);
+  expect(object).toMatchObject({
+    kind: 'image',
+    layerId: 'photos',
+    name: 'p (intersect)',
+    width: 10,
+    height: 5,
+  });
+  // Rows 0–9 are the top half: the crop's bottom-left sits 5 mm up and 5 mm in.
+  expect(apply(object!.transform, { x: 0, y: 0 })).toEqual({ x: 15, y: 25 });
+  expect(Object.keys(next.assets)).toEqual(['ra']);
+  expect(next.assets.ra).toMatchObject({ mime: 'image/png', widthPx: 20, heightPx: 10 });
+  const empty = placeImageBoolean(p, ['p', 'a'], { ...result, part: null }, 'intersect', {
+    object: 'r',
+    asset: 'ra',
+  });
+  expect(empty.object).toBeNull();
+  expect(empty.project.objects.map((o) => o.id)).toEqual(['before', 'after']);
+  expect(empty.project.assets).toEqual({});
+});
+
+it('cuts a shape out of an image in one undo step, sending the worker the region in image space', async () => {
+  editor.open(photoProject([photo('p'), square('a', 15, 0, 10)]));
+  editor.select(['p', 'a']);
+  mask.requests.length = 0;
+  mask.result = {
+    sourceWidth: 40,
+    sourceHeight: 20,
+    part: { x: 0, y: 0, width: 40, height: 20, blob: new Blob([]) },
+  } satisfies MaskResult;
+  const before = editor.project;
+  expect(booleanSelection('subtract')).toBe(true);
+  await vi.waitFor(() => expect(editor.project).not.toBe(before));
+  const request = mask.requests[0] as Omit<MaskRequest, 'type' | 'id'>;
+  expect(request).toMatchObject({ assetId: 'p-asset', width: 20, height: 10 });
+  expect(ringsArea(request.rings)).toBeCloseTo(150);
+  const [result] = editor.project!.objects;
+  expect(result).toMatchObject({ kind: 'image', name: 'p (subtract)' });
+  expect(editor.selection).toEqual(new Set([result.id]));
+  editor.undo();
+  expect(editor.project).toEqual(before);
+});
+
+it('leaves an image whole without the worker when the shapes do not cut it', () => {
+  editor.open(photoProject([photo('p'), square('a', 50, 50)]));
+  editor.select(['p', 'a']);
+  mask.requests.length = 0;
+  expect(booleanSelection('subtract')).toBe(true);
+  expect(mask.requests).toEqual([]);
+  expect(editor.project!.objects).toEqual([expect.objectContaining({ kind: 'image', assetId: 'p-asset' })]);
 });

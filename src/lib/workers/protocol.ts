@@ -127,6 +127,26 @@ export interface InkResult {
   ink: SeparatedPart | null;
 }
 
+/** Clears an image outside a Boolean result and crops it to what is left (see `maskRaster`). */
+export interface MaskRequest {
+  type: 'mask';
+  id: number;
+  assetId: string;
+  blob: Blob;
+  /** The region kept, in the image's object space (mm, Y-up). */
+  rings: Vec2[][];
+  /** The image's size in mm. */
+  width: number;
+  height: number;
+}
+
+export interface MaskResult {
+  sourceWidth: number;
+  sourceHeight: number;
+  /** What is left of the image, as a PNG; null when nothing is. */
+  part: SeparatedPart | null;
+}
+
 /** A depth map of an image, for relief engraving (see `depthMap`). */
 export interface DepthRequest {
   type: 'depth';
@@ -164,6 +184,7 @@ export type WorkerRequest =
   | DitherRequest
   | SeparateRequest
   | InkRequest
+  | MaskRequest
   | DepthRequest;
 
 export type WorkerResponse =
@@ -177,6 +198,7 @@ export type WorkerResponse =
         | DitherResult
         | SeparateResult
         | InkResult
+        | MaskResult
         | DepthResult;
     }
   | { id: number; ok: false; error: string };

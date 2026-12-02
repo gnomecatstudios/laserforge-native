@@ -556,3 +556,21 @@ is `cam/raster/depth.ts`; it runs on the preview worker.
   (it only appears under User). Go to origin goes to the user origin only, and is disabled until
   one is set rather than falling back to machine 0,0. The block is hidden while a job runs, so its
   buttons need no running check of their own.
+
+## Boolean operations on images, without tracing
+
+- **An image takes part by its frame**, its rectangle on the bed. Its pixels are never traced:
+  an outline from the pixels would be tracing, which the Trace tool already offers.
+- **The first-selected object still decides the result.** A shape or text first gives a vector,
+  with images counting as their frames (cut a photo-sized window out of a plate, say).
+- **An image first stays an image.** Its frame is combined with the other operands, and pixels
+  outside the result turn transparent, which CAM never burns (even inverted). The image is
+  then cropped to what is left, in place, as Ink only mode does; edge pixels keep the share of
+  their area inside, so curves stay smooth. Only Subtract and Intersect can do this: Union and
+  Exclude would need pixels outside the frame, so they are off with a reason in their tooltip.
+- **The pixels are worked out on the preview worker** (`maskRaster`), so a large photo does not
+  stall the editor. If an operand changes meanwhile, nothing is committed and a notice asks to
+  try again. When the shapes leave the image whole, it keeps its file and no worker runs.
+- **Nothing else changes.** The result is an ordinary image (a PNG, for its transparency), so the
+  canvas, CAM, every machine's export, archives and Bitmap and Depth modes need no new code.
+  Other operands are used up, as in every Boolean operation; one undo brings everything back.
