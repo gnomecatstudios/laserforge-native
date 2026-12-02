@@ -4,7 +4,7 @@
   import { arrangement } from '../state/arrange.svelte';
   import { alignObjects, distributeObjects, type Alignment } from '../lib/layout';
   import { boundsOf } from '../lib/selection';
-  import { setObjectTransforms, groupLeaves } from 'libopenlaser/project';
+  import { setObjectTransforms, groupLeaves, type BooleanOperation } from 'libopenlaser/project';
   import { currentBed } from '../state/work-area';
   import { multiply, translation } from 'libopenlaser/geometry';
   import Dialog from '$lib/ui/Dialog.svelte';
@@ -61,6 +61,8 @@
       ),
   );
   const issue = $derived(open ? booleanSelectionIssue() : null);
+  /** Per operation: an image that comes first can only be cut down (Subtract, Intersect). */
+  const operationIssue = (operation: BooleanOperation) => (open ? booleanSelectionIssue(operation) : null);
   /** Simplify works on unlocked vectors; images are traced from Edit image. */
   const simplifiable = $derived(
     selected.filter((o) => o.kind === 'vector' && o.visible && !o.locked).length > 0,
@@ -210,8 +212,8 @@
       <ContextMenu.Separator class="ol-menu-sep" />
       <ContextMenu.Item
         class="ol-menu-item"
-        disabled={!!issue}
-        title={issue ?? undefined}
+        disabled={!!operationIssue('union')}
+        title={operationIssue('union') ?? undefined}
         onSelect={() => booleanSelection('union')}
         data-testid="menu-union"
       >
@@ -249,12 +251,15 @@
         <ContextMenu.Portal>
           <ContextMenu.SubContent class="ol-menu canvas-menu" data-canvas-menu collisionPadding={8}>
             {#each BOOLEAN_COMMANDS as command (command.operation)}
+              {@const blocked = operationIssue(command.operation)}
               <ContextMenu.Item
                 class="ol-menu-item"
+                disabled={!!blocked}
                 onSelect={() => booleanSelection(command.operation)}
-                title={command.operation === 'subtract'
-                  ? `Base: ${base}. All later selections are subtracted from it.`
-                  : undefined}
+                title={blocked ??
+                  (command.operation === 'subtract'
+                    ? `Base: ${base}. All later selections are subtracted from it.`
+                    : undefined)}
               >
                 <BooleanIcon operation={command.operation} /><span>{command.label}</span><span
                   class="ol-menu-keys mono">{formatCombo(command.keys)}</span

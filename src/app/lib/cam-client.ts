@@ -13,6 +13,8 @@ import type {
   ParseGcodeResult,
   InkRequest,
   InkResult,
+  MaskRequest,
+  MaskResult,
   SeparateRequest,
   SeparateResult,
   WorkerRequest,
@@ -113,6 +115,11 @@ export function separateInWorker(request: Omit<SeparateRequest, 'type' | 'id'>):
 /** Ink only mode: keeps only the ink of a photographed sketch, on the preview worker (see `extractInk`). */
 export function extractInkInWorker(request: Omit<InkRequest, 'type' | 'id'>): Promise<InkResult> {
   return previewChannel.request<InkResult>({ type: 'ink', ...request });
+}
+
+/** Boolean operations on an image: clears it outside a region and crops it (see `maskRaster`). */
+export function maskImageInWorker(request: Omit<MaskRequest, 'type' | 'id'>): Promise<MaskResult> {
+  return previewChannel.request<MaskResult>({ type: 'mask', ...request });
 }
 
 /** A depth map for relief engraving, on the preview worker (see `depthMap`). */

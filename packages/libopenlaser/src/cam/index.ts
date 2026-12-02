@@ -19,6 +19,7 @@ export {
 export * from './laserpecker';
 export * from './raster/color-key';
 export { DEFAULT_INK_OPTIONS, extractInk, type InkOptions } from './raster/ink';
+export { maskRaster } from './raster/mask';
 export {
   DEFAULT_DEPTH_SETTINGS,
   DEPTH_OUTPUT_PIXELS,

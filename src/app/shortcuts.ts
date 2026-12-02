@@ -90,7 +90,7 @@ export const SHORTCUTS: Shortcut[] = [
     keys: [command.keys],
     label: command.label,
     group: 'Edit',
-    when: () => designing() && booleanSelectionIssue() === null,
+    when: () => designing() && booleanSelectionIssue(command.operation) === null,
     run: () => booleanSelection(command.operation),
   })),
   {

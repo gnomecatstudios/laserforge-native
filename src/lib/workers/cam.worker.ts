@@ -1,7 +1,7 @@
 /// <reference lib="webworker" />
 import { compileJob } from 'libopenlaser/cam';
 import { encodeJob } from 'libopenlaser/cam';
-import { ditherPreview, extractInk, selectionWeights, separateRaster } from 'libopenlaser/cam';
+import { ditherPreview, extractInk, maskRaster, selectionWeights, separateRaster } from 'libopenlaser/cam';
 import {
   DEPTH_OUTPUT_PIXELS,
   DEPTH_PREVIEW_PIXELS,
@@ -173,6 +173,16 @@ async function handle(
         response: { id: request.id, ok: true, result },
         transfer: relief ? [rgba.buffer, relief.buffer] : [rgba.buffer],
       };
+    }
+    case 'mask': {
+      const source = await decode(request.assetId, request.blob);
+      const part = maskRaster(source, request.rings, { width: request.width, height: request.height });
+      const result = {
+        sourceWidth: source.width,
+        sourceHeight: source.height,
+        part: part ? await toPng(part) : null,
+      };
+      return { response: { id: request.id, ok: true, result }, transfer: [] };
     }
     case 'ink': {
       const source = await decode(request.assetId, request.blob);
