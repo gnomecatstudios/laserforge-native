@@ -41,7 +41,7 @@ Append-only log of architecture and product decisions. Newest entries go at the 
 - **Layer `visible` is display-only.** `output` decides whether a layer is in the job; `object.visible` decides whether an object is.
 - **Mismatched objects are skipped:** images on line/fill layers and vectors on image layers. The layer settings panel says so.
 - **Origin anchors follow the screen.** `anchorPoint` uses the profile's origin corner, so "top" means the top as drawn. The anchor is taken from laser-on bounds. A missing machine position or user origin falls back to 0,0 so export still works; starting such a job is blocked in the UI.
-- **Warnings:** one blocking `out-of-bounds` per job (covers overscan and travel); `missing-asset` and `empty-job` are blocking; `speed-exceeds-max` (once per layer), `text-unsupported` and `open-path-fill` are not.
+- **Warnings:** one blocking `out-of-bounds` per job (covers overscan and travel); `missing-asset` and `empty-job` are blocking; `speed-exceeds-max` (once per layer), `text-unsupported` and `open-path-fill` are not. `out-of-bounds` cannot be overridden on a live machine (see "Jobs and frames stay on the bed").
 - **Emitter:** M4 is set once in the header. Toolpaths marked constant switch with `M3 S0` and back with `M4 S0`. S0 stays modal from the header. Zero-length moves are skipped in both optimized and unoptimized output so the two stay comparable. Positions track rounded values so there is no drift. Debug comments use `; <layer name>`.
 - **Stats:** burn distance counts G1 with S > 0; travel counts G0 plus laser-off G1.
 - **Time estimate:** trapezoid per move with GRBL-style junction-deviation corner speeds and backward/forward planner passes. Defaults when limits are unknown: G0 at 3000 mm/min, 500 mm/s² per axis, junction deviation 0.01 mm. G1 feeds are capped only when $110/$111 are known.
@@ -561,6 +561,21 @@ is `cam/raster/depth.ts`; it runs on the preview worker.
   (it only appears under User). Go to origin goes to the user origin only, and is disabled until
   one is set rather than falling back to machine 0,0. The block is hidden while a job runs, so its
   buttons need no running check of their own.
+
+## Jobs and frames stay on the bed
+
+- **Start job refuses a job that leaves the bed,** with no "Start anyway". The head would run into
+  the machine's frame, so there is nothing to gain by going ahead. Other blocking warnings still
+  ask first. The message gives the job's reach and says to move the design onto the bed.
+- **Frame checks the bed too.** It used to trace the job's box as it was, so a design hanging off
+  the edge (or put there by a User origin) drove the head past it. A frame of the whole job checks
+  the job's box, a frame of the selection checks the selection's, against the fitted accessory's
+  work area or the bed. A refused frame does not home first.
+- **G-code files are checked as well.** Every move counts, travel included, since the file runs as
+  written. The Preview bar shows the warning and Start refuses the file.
+- **The OMTech K40+ stays 300 × 200 mm,** OMTech's published 8 × 12 in engraving area (checked
+  again 2026-12). A job that ran off its bed came from the old Current origin or an unchecked
+  frame, not from the profile size.
 
 ## Boolean operations on images, without tracing
 

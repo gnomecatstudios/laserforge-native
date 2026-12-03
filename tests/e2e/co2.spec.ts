@@ -1,6 +1,14 @@
 import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
-import { connectVirtual, dragOnCanvas, newProject, openMachine, prepare, closeMachineMenu } from './helpers';
+import {
+  chooserFromKeys,
+  closeMachineMenu,
+  connectVirtual,
+  dragOnCanvas,
+  newProject,
+  openMachine,
+  prepare,
+} from './helpers';
 
 test.beforeEach(async ({ page }) => prepare(page));
 
@@ -73,4 +81,57 @@ test('a CO₂ machine on GRBL burns at constant power and asks about water cooli
   await expect(dialog.getByTestId('safety-hazard')).toHaveCount(5);
   // One tick covers every hazard, water cooling included.
   await expect(dialog.getByTestId('safety-check')).toHaveCount(1);
+});
+
+test('a K40 Plus never frames or starts a job that leaves its 300 × 200 mm bed', async ({ page }) => {
+  await newProject(page);
+  await pickMachine(page, 'k40 plus', /Plus 45W/);
+  await expect(page.getByTestId('machine-menu')).toContainText('300 × 200');
+  await page.getByTestId('tool-rect').click();
+  await dragOnCanvas(page, [0.45, 0.45], [0.5, 0.5]);
+  // Pushed past the right edge of the bed.
+  await page.getByTestId('sel-x').fill('295');
+  await page.getByTestId('sel-x').press('Enter');
+  await connectVirtual(page);
+
+  // Frame refuses before homing or moving.
+  await page.getByTestId('frame').click();
+  await expect(page.getByText(/The frame goes outside the 300 × 200 mm bed/)).toBeVisible();
+  await expect(page.getByText('Homing…')).toHaveCount(0);
+  await expect(page.getByTestId('machine-state')).toHaveText(/IDLE/i);
+
+  // Start refuses too, with no "Start anyway".
+  await page.getByTestId('start-job').click();
+  await expect(
+    page.getByText(/The job moves outside the 300 × 200 mm bed .*Move the design onto the bed/),
+  ).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Start anyway' })).toHaveCount(0);
+  await expect(page.getByTestId('safety-dialog')).toHaveCount(0);
+
+  // Back on the bed, the job can start.
+  await page.getByTestId('sel-x').fill('100');
+  await page.getByTestId('sel-x').press('Enter');
+  await page.getByTestId('start-job').click();
+  const notHomed = page.getByRole('button', { name: 'Start anyway' });
+  await page.getByTestId('safety-dialog').or(notHomed).first().waitFor();
+  if (await notHomed.isVisible()) await notHomed.click();
+  await expect(page.getByTestId('safety-dialog')).toBeVisible();
+  await page.getByRole('button', { name: 'Cancel' }).click();
+});
+
+test('a G-code file that runs past the K40 Plus bed is refused', async ({ page }) => {
+  await newProject(page);
+  await pickMachine(page, 'k40 plus', /Plus 45W/);
+  const chooser = await chooserFromKeys(page, 'ControlOrMeta+o');
+  await chooser.setFiles({
+    name: 'other-machine.gcode',
+    mimeType: 'text/plain',
+    buffer: Buffer.from('G21\nG90\nG0 X320 Y50\nG1 X330 Y50 S500 F1000\nM5\n'),
+  });
+  await connectVirtual(page);
+  await page.getByTestId('start-job').click();
+  await expect(
+    page.getByText(/The job moves outside the 300 × 200 mm bed .*made for this machine and its bed size/),
+  ).toBeVisible();
+  await expect(page.getByTestId('safety-dialog')).toHaveCount(0);
 });

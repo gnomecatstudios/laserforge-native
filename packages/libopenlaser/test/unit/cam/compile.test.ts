@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { anchorPoint, compileJob, jobBounds, MAX_LINE_LENGTH, objectBounds } from 'libopenlaser/cam';
+import {
+  anchorPoint,
+  areaWarning,
+  compileJob,
+  jobBounds,
+  MAX_LINE_LENGTH,
+  objectBounds,
+} from 'libopenlaser/cam';
 import { originOffset } from 'libopenlaser/cam/origin';
 import { multiply, rotation, scaling, translation } from 'libopenlaser/geometry/mat2d';
 import { interpretGcode } from './gcode-interpreter';
@@ -148,6 +155,20 @@ describe('compileJob', () => {
     );
     expect(plan.warnings.map((w) => w.code)).toEqual(['out-of-bounds']);
     expect(plan.bounds).toEqual({ minX: 1, minY: 1.5, maxX: 11, maxY: 10.5 });
+  });
+
+  it('checks any extent against a K40 Plus sized bed, edges included', () => {
+    const bed = { width: 300, height: 200 };
+    expect(areaWarning({ minX: 0, minY: 0, maxX: 300, maxY: 200 }, bed)).toBeNull();
+    expect(areaWarning(null, bed)).toBeNull();
+    expect(areaWarning({ minX: 10, minY: 10, maxX: 300.5, maxY: 20 }, bed)).toEqual({
+      code: 'out-of-bounds',
+      message: 'The job moves outside the 300 × 200 mm bed (X 10..300.5, Y 10..20 mm).',
+      blocking: true,
+    });
+    expect(areaWarning({ minX: 10, minY: -2, maxX: 20, maxY: 20 }, bed, 'The frame goes')?.message).toBe(
+      'The frame goes outside the 300 × 200 mm bed (X 10..20, Y -2..20 mm).',
+    );
   });
 
   it('warns about speeds above the machine max rate without blocking', () => {

@@ -115,6 +115,38 @@ describe('planFrame', () => {
     expect(plan).toEqual({ error: expect.stringMatching(/Nothing selected burns/) });
   });
 
+  it('refuses a frame that would leave the bed, so the head never runs into the frame', () => {
+    const p = project([layer({ id: 'cut' })], [vectorObject('edge', 'cut', [rectPath(380, 10, 40, 20)])]);
+    const plan = planFrame(compiled(p), machine, 'box', null);
+    expect(plan).toEqual({
+      error:
+        'The frame goes outside the 400 × 400 mm bed (X 380..420, Y 10..30 mm). Move the design onto the bed, then frame again.',
+    });
+    expect(planFrame(compiled(p), machine, 'outline', null)).toEqual(plan);
+  });
+
+  it('checks a selection frame on its own, against the work area it is given', () => {
+    const p = project(
+      [layer({ id: 'cut' })],
+      [
+        vectorObject('inside', 'cut', [rectPath(10, 10, 20, 20)]),
+        vectorObject('outside', 'cut', [rectPath(380, 10, 40, 20)]),
+      ],
+    );
+    const job = compiled(p);
+    expect(lines(planFrame(job, machine, 'box', { project: p, ids: new Set(['inside']) }))).not.toEqual([]);
+    expect(planFrame(job, machine, 'box', { project: p, ids: new Set(['outside']) })).toEqual({
+      error: expect.stringMatching(/^The frame goes outside the 400 × 400 mm bed/),
+    });
+    // A smaller work area, such as a fitted slide's: the same part no longer fits.
+    const small = { width: 25, height: 25 };
+    expect(planFrame(job, machine, 'box', { project: p, ids: new Set(['inside']) }, small)).toEqual({
+      error: expect.stringMatching(
+        /^The frame goes outside the 25 × 25 mm bed \(X 10\.\.30, Y 10\.\.30 mm\)/,
+      ),
+    });
+  });
+
   it('has nothing to frame for an empty job', () => {
     const p = project([layer({ id: 'cut' })], []);
     expect(planFrame(compiled(p), machine, 'box', null)).toEqual({ error: 'Nothing to frame yet.' });

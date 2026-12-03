@@ -2,7 +2,14 @@
  * The compiled job for the open project, refreshed in a worker while Preview is showing, and on
  * demand before Frame, Start job and Export. A G-code document skips compiling.
  */
-import type { CamWarning, JobStats, LayerStart, MoveList, Rect } from 'libopenlaser/cam';
+import {
+  areaWarning,
+  type CamWarning,
+  type JobStats,
+  type LayerStart,
+  type MoveList,
+  type Rect,
+} from 'libopenlaser/cam';
 import type { Vec2 } from 'libopenlaser/geometry';
 import type { YAxisMapping } from 'libopenlaser/project';
 import type { CompileResult } from '$lib/workers/protocol';
@@ -13,6 +20,7 @@ import { machine } from './machine.svelte';
 import { preferences } from './preferences.svelte';
 import { profiles } from './profiles.svelte';
 import { adapterFor } from '../machines/registry';
+import { currentBed } from './work-area';
 
 export interface JobSource {
   name: string;
@@ -73,6 +81,8 @@ class Preview {
   get source(): JobSource | null {
     if (editor.gcode) {
       const doc = editor.gcode;
+      // A file runs as written, so its travel moves are checked against the bed as well.
+      const outside = areaWarning(doc.moves.bounds, currentBed());
       return {
         name: doc.name,
         lines: doc.lines,
@@ -81,7 +91,7 @@ class Preview {
         offset: { x: 0, y: 0 },
         layerStarts: [],
         stats: null,
-        warnings: [],
+        warnings: outside ? [outside] : [],
         yAxis: null,
       };
     }

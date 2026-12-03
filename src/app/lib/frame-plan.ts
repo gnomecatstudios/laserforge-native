@@ -3,7 +3,7 @@
  * as their outline (the convex hull, like a rubber band around the parts). Pure, so it is tested
  * without a machine.
  */
-import type { MoveList, Rect } from 'libopenlaser/cam';
+import { areaWarning, type MoveList, type Rect } from 'libopenlaser/cam';
 import { apply, boundsOfPoints, convexHull, flattenPaths, type Vec2 } from 'libopenlaser/geometry';
 import { buildFrameGcode, buildOutlineFrameGcode } from 'libopenlaser/machine';
 import { burnsInJob, isReference } from 'libopenlaser/project';
@@ -32,12 +32,17 @@ export type FramePlan =
     }
   | { error: string };
 
-/** The frame G-code for the job, or for the selected objects as they will burn in it. */
+/**
+ * The frame G-code for the job, or for the selected objects as they will burn in it. A frame that
+ * would leave the work area (`area`, the bed unless an accessory brings its own) is refused: it
+ * would drive the head into the machine's frame.
+ */
 export function planFrame(
   job: FrameJob,
   profile: MachineProfile,
   shape: FrameShape,
   selection: FrameSelection | null,
+  area: { width: number; height: number } = { width: profile.bedWidth, height: profile.bedHeight },
 ): FramePlan {
   if (!job.bounds) return { error: 'Nothing to frame yet.' };
   if (selection) {
@@ -50,8 +55,13 @@ export function planFrame(
         };
       return { error: 'Nothing selected burns. Turn on output for its layer, or frame the whole job.' };
     }
+    const outside = offBed(boundsOfPoints(pairs(coords)), area);
+    if (outside) return { error: outside };
     return { lines: frameLines(coords, shape, profile, job.yAxis), wholeJob: false };
   }
+  // The outline is the hull of what burns, so it stays inside the job's box.
+  const outside = offBed(job.bounds, area);
+  if (outside) return { error: outside };
   if (shape === 'outline') {
     const { coords, power, rapid, count } = job.moves;
     const hull = convexHull(coords.subarray(0, count * 4), (pair) => {
@@ -73,9 +83,19 @@ function frameLines(
     const hull = convexHull(coords);
     if (hull.length >= 3) return buildOutlineFrameGcode(hull, profile, yAxis);
   }
+  return buildFrameGcode(boundsOfPoints(pairs(coords))!, profile, yAxis);
+}
+
+function pairs(coords: number[]): Vec2[] {
   const points: Vec2[] = [];
   for (let i = 0; i < coords.length; i += 2) points.push({ x: coords[i], y: coords[i + 1] });
-  return buildFrameGcode(boundsOfPoints(points)!, profile, yAxis);
+  return points;
+}
+
+/** Why a frame around `box` cannot run, or null when it stays on the bed. */
+function offBed(box: Rect | null, area: { width: number; height: number }): string | null {
+  const warning = areaWarning(box, area, 'The frame goes');
+  return warning && `${warning.message} Move the design onto the bed, then frame again.`;
 }
 
 /**

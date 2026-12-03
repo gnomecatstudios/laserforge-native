@@ -137,7 +137,7 @@ Protocol details come from the [LaserPecker protocol notes](https://github.com/n
 
 ## Safety
 
-The laser fires only when you start a job. Framing runs with the laser off unless you enable a low frame power (5% at most). The first job of each session asks you to confirm a short safety checklist. Always wear eye protection rated for your laser, ventilate the room and stay with the machine while it runs.
+The laser fires only when you start a job. Framing runs with the laser off unless you enable a low frame power (5% at most). The first job of each session asks you to confirm a short safety checklist. A job, frame or G-code file that would move the head past the edge of the bed is refused. Always wear eye protection rated for your laser, ventilate the room and stay with the machine while it runs.
 
 ## Library
 

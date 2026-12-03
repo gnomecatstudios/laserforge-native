@@ -41,6 +41,7 @@ import { preview } from './preview.svelte';
 import { frameOptions } from './frame.svelte';
 import { planFrame } from '../lib/frame-plan';
 import { profiles } from './profiles.svelte';
+import { currentBed } from './work-area';
 import { playJobSound, type JobSound } from '../lib/job-sounds';
 
 const CONSOLE_UI_LIMIT = 2000;
@@ -587,7 +588,7 @@ class MachineController {
     }
     // The selected objects or the whole job, as a box or an outline (see frame-plan.ts).
     const selection = wholeJob ? null : frameOptions.selection;
-    const plan = planFrame(job, profiles.active, frameOptions.shape, selection);
+    const plan = planFrame(job, profiles.active, frameOptions.shape, selection, currentBed());
     if ('error' in plan) {
       toast.warning(plan.error);
       return null;
@@ -653,6 +654,15 @@ class MachineController {
     }
     if (job.lines.length === 0) {
       toast.warning('The job is empty. Turn on output for a layer with objects.');
+      return;
+    }
+    // A job that leaves the bed would drive the head into the machine's frame: no Start anyway.
+    const outside = job.warnings.find((w) => w.code === 'out-of-bounds');
+    if (outside) {
+      const fix = editor.gcode
+        ? 'Check that the file was made for this machine and its bed size.'
+        : 'Move the design onto the bed before starting.';
+      toast.error(`${outside.message} ${fix}`);
       return;
     }
     const blocking = job.warnings.filter((w) => w.blocking);
