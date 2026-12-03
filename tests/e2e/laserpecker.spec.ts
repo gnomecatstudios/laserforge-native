@@ -46,7 +46,7 @@ test('a LaserPecker frames, engraves and stops through its own panel', async ({ 
   await page.getByTestId('lp-start').click();
   const dialog = page.getByTestId('safety-dialog');
   await expect(dialog).toContainText('Framed');
-  for (const box of await dialog.getByTestId('safety-check').all()) await box.click();
+  await dialog.getByTestId('safety-check').click();
   await page.getByTestId('safety-confirm').click();
   await expect(page.getByTestId('lp-progress')).toContainText('Engraving', { timeout: 10_000 });
   await expect(page.getByTestId('lp-pause')).toBeVisible();

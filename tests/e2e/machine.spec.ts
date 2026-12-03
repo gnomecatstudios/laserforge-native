@@ -31,7 +31,7 @@ test('frames, runs, pauses, resumes and stops a job', async ({ page }) => {
   const homed = page.getByRole('button', { name: 'Start anyway' });
   if (await homed.isVisible({ timeout: 1500 }).catch(() => false)) await homed.click();
   await expect(page.getByTestId('safety-dialog')).toBeVisible();
-  for (const box of await page.getByTestId('safety-check').all()) await box.check();
+  await page.getByTestId('safety-check').check();
   await page.getByTestId('safety-confirm').click();
 
   await expect(page.getByTestId('pause')).toBeVisible();
@@ -165,19 +165,25 @@ test('the pre-flight shows the job, asks to frame first, and remembers checks', 
 
   await startJob(page);
   await expect(dialog).toContainText('Framed.');
-  for (const box of await page.getByTestId('safety-check').all()) await box.click();
+  // A single checkbox confirms all the hazards.
+  await expect(dialog.getByTestId('safety-hazard')).toHaveCount(4);
+  await expect(dialog.getByTestId('safety-check')).toHaveCount(1);
+  await expect(page.getByTestId('safety-confirm')).toBeDisabled();
+  await dialog.getByTestId('safety-check').click();
+  await expect(dialog.getByTestId('safety-check')).toBeChecked();
   await page.getByTestId('safety-confirm').click();
   await expect(page.getByTestId('job-progress')).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(page.getByText('Job stopped')).toBeVisible({ timeout: 10_000 });
 
-  // Second start in the session: hazards come pre-confirmed.
+  // Second start in the session: the checkbox comes pre-ticked.
   await expect(page.getByTestId('machine-state')).toHaveText(/IDLE|ALARM/i, { timeout: 15_000 });
   if (/alarm/i.test((await page.getByTestId('machine-state').textContent()) ?? ''))
     await page.getByTestId('unlock').click();
   await expect(page.getByTestId('machine-state')).toHaveText(/IDLE/i, { timeout: 15_000 });
   await startJob(page);
   await expect(page.getByTestId('safety-confirm')).toBeEnabled();
+  await expect(dialog.getByTestId('safety-check')).toBeChecked();
   await expect(dialog).toContainText('Confirmed earlier this session');
   await page.getByRole('button', { name: 'Cancel' }).click();
   await expect(dialog).toBeHidden();

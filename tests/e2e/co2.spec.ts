@@ -70,5 +70,7 @@ test('a CO₂ machine on GRBL burns at constant power and asks about water cooli
   if (await notHomed.isVisible()) await notHomed.click();
   const dialog = page.getByTestId('safety-dialog');
   await expect(dialog).toContainText('Water cooling running');
-  await expect(dialog.getByTestId('safety-check')).toHaveCount(5);
+  await expect(dialog.getByTestId('safety-hazard')).toHaveCount(5);
+  // One tick covers every hazard, water cooling included.
+  await expect(dialog.getByTestId('safety-check')).toHaveCount(1);
 });

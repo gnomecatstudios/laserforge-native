@@ -63,7 +63,7 @@ test('an LP2 runs a rotary job on the virtual LaserPecker', async ({ page }) => 
   await page.getByTestId('lp-start').click();
   const dialog = page.getByTestId('safety-dialog');
   await expect(dialog).toContainText('Not framed yet');
-  for (const box of await dialog.getByTestId('safety-check').all()) await box.check();
+  await dialog.getByTestId('safety-check').check();
   await page.getByTestId('safety-confirm').click();
   // The setup is locked while the job runs.
   await expect(page.getByTestId('accessory-rotary')).toBeDisabled({ timeout: 10_000 });

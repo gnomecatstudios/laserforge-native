@@ -47,26 +47,20 @@
   const HAZARDS = $derived(profiles.active.laserType === 'co2' ? [...BASE_HAZARDS, WATER] : BASE_HAZARDS);
 
   const request = $derived(connectedSession()?.safetyRequest ?? null);
-  let checked = $state<Partial<Record<Hazard, boolean>>>({});
+  /** One tick confirms every hazard on the list. */
+  let ready = $state(false);
   let startButton = $state<HTMLButtonElement | null>(null);
 
   $effect(() => {
     if (!request) return;
-    // Later jobs in a session show the hazards already confirmed: one click to go.
-    const pre = !request.firstThisSession;
-    checked = Object.fromEntries(HAZARDS.map((h) => [h.id, pre]));
+    // Later jobs in a session show the checks already confirmed: one click to go.
+    ready = !request.firstThisSession;
   });
 
-  const ready = $derived(HAZARDS.every((h) => checked[h.id]));
-  const remaining = $derived(HAZARDS.filter((h) => !checked[h.id]).length);
   const s = $derived(request?.summary);
 
   function answer(choice: SafetyChoice) {
     request?.resolve(choice);
-  }
-
-  function toggle(id: Hazard) {
-    checked = { ...checked, [id]: !checked[id] };
   }
 </script>
 
@@ -102,53 +96,63 @@
           </div>
         </div>
 
-        <ul class="facts mono" aria-label="Job">
-          {#if s.width !== null && s.height !== null}
-            <li><Ruler size={14} />{sizeText(s.width, s.height, system)}</li>
-          {/if}
-          {#if s.estimatedSeconds !== null}<li><Timer size={14} />~{duration(s.estimatedSeconds)}</li>{/if}
-          <li class:hot={s.maxPower >= 80}><Zap size={14} />{s.maxPower}% max</li>
-          {#if s.layers !== null}<li>
-              <Layers size={14} />{s.layers}
-              {s.layers === 1 ? 'layer' : 'layers'}
-            </li>{/if}
-          <li class="name">{s.name}</li>
-        </ul>
+        <!-- Scrolls on short screens (the Pi's 800 × 480) so the banner and Start stay in view. -->
+        <div class="body">
+          <ul class="facts mono" aria-label="Job">
+            {#if s.width !== null && s.height !== null}
+              <li><Ruler size={14} />{sizeText(s.width, s.height, system)}</li>
+            {/if}
+            {#if s.estimatedSeconds !== null}<li><Timer size={14} />~{duration(s.estimatedSeconds)}</li>{/if}
+            <li class:hot={s.maxPower >= 80}><Zap size={14} />{s.maxPower}% max</li>
+            {#if s.layers !== null}<li>
+                <Layers size={14} />{s.layers}
+                {s.layers === 1 ? 'layer' : 'layers'}
+              </li>{/if}
+            <li class="name">{s.name}</li>
+          </ul>
 
-        {#if request.framed}
-          <div class="frame ok">
-            <CircleCheck size={18} /><span>Framed. The outline was traced on the material.</span>
-          </div>
-        {:else}
-          <div class="frame todo" role="note">
-            <TriangleAlert size={18} />
-            <span>Not framed yet. Trace the outline first to check placement.</span>
-            <button type="button" class="btn small" onclick={() => answer('frame')} data-testid="safety-frame"
-              ><Scan size={14} />Frame first</button
-            >
-          </div>
-        {/if}
-
-        <div class="hazards" role="group" aria-label="Safety checks">
-          {#each HAZARDS as h (h.id)}
-            <button
-              type="button"
-              role="checkbox"
-              aria-checked={checked[h.id] === true}
-              class="hazard"
-              onclick={() => toggle(h.id)}
-              data-testid="safety-check"
-            >
-              <HazardArt hazard={h.id} />
-              <span class="text">
-                <strong>{h.title}</strong>
-                <span>{h.text}</span>
-              </span>
-              <span class="box" aria-hidden="true"
-                >{#if checked[h.id]}<Check size={14} strokeWidth={3} />{/if}</span
+          {#if request.framed}
+            <div class="frame ok">
+              <CircleCheck size={18} /><span>Framed. The outline was traced on the material.</span>
+            </div>
+          {:else}
+            <div class="frame todo" role="note">
+              <TriangleAlert size={18} />
+              <span>Not framed yet. Trace the outline first to check placement.</span>
+              <button
+                type="button"
+                class="btn small"
+                onclick={() => answer('frame')}
+                data-testid="safety-frame"><Scan size={14} />Frame first</button
               >
-            </button>
-          {/each}
+            </div>
+          {/if}
+
+          <ul class="hazards" class:done={ready} aria-label="Safety checks">
+            {#each HAZARDS as h (h.id)}
+              <li class="hazard" data-testid="safety-hazard">
+                <HazardArt hazard={h.id} />
+                <span class="text">
+                  <strong>{h.title}</strong>
+                  <span>{h.text}</span>
+                </span>
+              </li>
+            {/each}
+          </ul>
+
+          <button
+            type="button"
+            role="checkbox"
+            aria-checked={ready}
+            class="confirm"
+            onclick={() => (ready = !ready)}
+            data-testid="safety-check"
+          >
+            <span class="box" aria-hidden="true"
+              >{#if ready}<Check size={14} strokeWidth={3} />{/if}</span
+            >
+            <strong>I’ve done all {HAZARDS.length} safety checks above</strong>
+          </button>
         </div>
 
         <footer class="foot">
@@ -157,7 +161,7 @@
               {request.firstThisSession ? 'All set.' : 'Confirmed earlier this session.'} Stop is
               <span class="kbd">Esc</span> at any time.
             {:else}
-              Tick {remaining} more {remaining === 1 ? 'check' : 'checks'} to start.
+              Tick the box to start.
             {/if}
           </span>
           <button type="button" class="btn" onclick={() => answer('cancel')}>Cancel</button>
@@ -182,12 +186,19 @@
   }
 
   .banner {
+    flex-shrink: 0;
     display: flex;
     gap: 16px;
     align-items: center;
     padding: 18px 20px;
     background: var(--ol-signal-tint);
     border-bottom: 2px solid var(--ol-signal);
+  }
+
+  .body {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
   }
 
   .sign {
@@ -307,7 +318,9 @@
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 10px;
-    padding: 16px 20px;
+    margin: 0;
+    padding: 16px 20px 0;
+    list-style: none;
   }
 
   .hazard {
@@ -318,17 +331,12 @@
     border-radius: var(--ol-radius-lg);
     border: 1.5px solid var(--ol-border);
     background: var(--ol-bg);
-    text-align: left;
     transition:
       border-color 0.15s,
       background 0.15s;
   }
 
-  .hazard:hover {
-    border-color: var(--ol-border-strong);
-  }
-
-  .hazard[aria-checked='true'] {
+  .done .hazard {
     border-color: var(--ol-go);
     background: var(--ol-go-tint);
   }
@@ -350,6 +358,34 @@
     font-weight: 600;
   }
 
+  .confirm {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    width: calc(100% - 40px);
+    margin: 12px 20px 16px;
+    padding: 12px 14px;
+    border-radius: var(--ol-radius-lg);
+    border: 1.5px solid var(--ol-border-strong);
+    background: var(--ol-bg);
+    text-align: left;
+    font-size: var(--ol-fs-md);
+    font-weight: 600;
+    color: var(--ol-text);
+    transition:
+      border-color 0.15s,
+      background 0.15s;
+  }
+
+  .confirm:hover {
+    border-color: var(--ol-text-muted);
+  }
+
+  .confirm[aria-checked='true'] {
+    border-color: var(--ol-go);
+    background: var(--ol-go-tint);
+  }
+
   .box {
     width: 22px;
     height: 22px;
@@ -362,12 +398,13 @@
     color: var(--ol-bg);
   }
 
-  .hazard[aria-checked='true'] .box {
+  .confirm[aria-checked='true'] .box {
     background: var(--ol-go);
     border-color: var(--ol-go);
   }
 
   .foot {
+    flex-shrink: 0;
     display: flex;
     align-items: center;
     gap: 8px;

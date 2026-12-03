@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { dragOnCanvas, newProject, prepare } from './helpers';
+import { connectVirtual, dragOnCanvas, newProject, prepare } from './helpers';
 
 test.beforeEach(async ({ page }) => prepare(page));
 
@@ -62,4 +62,25 @@ test('the machine pill keeps its icon and state at every width, down to 800 px',
     expect(icon.width, `icon at ${width}px`).toBeGreaterThanOrEqual(15);
     await expectTopBarInView(page, width);
   }
+});
+
+test('the pre-flight keeps its checkbox and Start job reachable on an 800 × 480 screen', async ({ page }) => {
+  await page.setViewportSize({ width: 800, height: 480 });
+  await newProject(page);
+  await page.getByTestId('tool-rect').click();
+  await dragOnCanvas(page, [0.45, 0.45], [0.5, 0.5]);
+  await connectVirtual(page);
+  await page.getByTestId('start-job').click();
+  const notHomed = page.getByRole('button', { name: 'Start anyway' });
+  await page.getByTestId('safety-dialog').or(notHomed).first().waitFor();
+  if (await notHomed.isVisible()) await notHomed.click();
+
+  // The hazard list scrolls; the title and the Start job footer stay on screen.
+  const dialog = page.getByTestId('safety-dialog');
+  await expect(dialog.getByText('Before the laser fires')).toBeInViewport({ ratio: 1 });
+  await expect(page.getByTestId('safety-confirm')).toBeInViewport({ ratio: 1 });
+  await dialog.getByTestId('safety-check').click();
+  await expect(dialog.getByTestId('safety-check')).toBeInViewport({ ratio: 1 });
+  await expect(page.getByTestId('safety-confirm')).toBeEnabled();
+  await expect(page.getByTestId('safety-confirm')).toBeInViewport({ ratio: 1 });
 });

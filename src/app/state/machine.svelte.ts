@@ -86,7 +86,7 @@ export type SafetyChoice = 'start' | 'frame' | 'cancel';
 
 export interface SafetyRequest {
   summary: JobSummary;
-  /** The first job of the session asks for each hazard to be confirmed. */
+  /** The first job of the session asks for the safety checks to be confirmed. */
   firstThisSession: boolean;
   /** The job outline was traced since it last changed. */
   framed: boolean;
