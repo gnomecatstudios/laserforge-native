@@ -1,9 +1,9 @@
 # Current features and future work
 
-Baseline: **Laser Forge native v3.0.22**, the current release of this edition (the portable
-app-window build for Windows x64, Linux x64 and Raspberry Pi ARM64 and ARM32). This inventory
-describes the current source. Changes listed under [In source since v3.0.22](#in-source-since-v3022)
-reach portable downloads with the next verified four-platform release.
+This inventory describes the current source of **Laser Forge native**, the portable app-window
+build for Windows x64, Linux x64 and Raspberry Pi ARM64 and ARM32. The
+[README](../README.md#development-downloads-and-getting-started) links the latest release.
+Changes reach portable downloads with each verified four-platform release.
 
 ## Available now
 
@@ -25,7 +25,7 @@ reach portable downloads with the next verified four-platform release.
 | Machines and jobs         | GRBL-family Web Serial control, virtual machine, machine detection/presets, LaserPecker connections, rotary/slide setup, laser-source selection, framing (whole job or selection, box or outline), pause/resume/stop, overrides, jog/home, console, device settings backup                    | LaserPecker capabilities vary by model and connection. Bluetooth and LP2/LP3 USB line layers engrave rather than cut.                                                                                                                                                                                  |
 | Project and recovery      | .olaser projects with assets, autosave/session restore, undo/redo, machine profiles, preflight and alarm help                                                                                                                                                                                 | Browser autosave and font storage belong to that browser/profile.                                                                                                                                                                                                                                      |
 
-## In source since v3.0.22
+## New in v3.0.23
 
 - **Menus keep their keys.** With a menu open, Delete no longer deletes the selection behind
   it, letters jump to menu items, and Escape closes the menu. Ctrl shortcuts still work.
@@ -73,7 +73,7 @@ No native desktop renderer work or additional platform targets are included here
 
 ## Verification baseline
 
-Checked on December 2, 2026 against the source after the changes above: 1,391 unit tests in
+Checked on December 2, 2026 for v3.0.23: 1,391 unit tests in
 148 files and all 170 Playwright end-to-end tests passed, with type checks and lint clean; the
 portable Python tests ran 30 tests with one platform-specific skip. Most features in the table
 were also exercised in the production build (drawing, text, Boolean operations, imports,
