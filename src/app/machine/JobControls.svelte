@@ -29,9 +29,9 @@
       <button
         type="button"
         class="btn start cta grow2"
-        disabled={running}
+        disabled={running || machine.autoHoming}
         onclick={() => machine.startJob()}
-        data-testid="start-job"><Play size={14} />Start job</button
+        data-testid="start-job"><Play size={14} />{machine.autoHoming ? 'Homing…' : 'Start job'}</button
       >
     {/if}
   </div>

@@ -301,6 +301,58 @@ test('Frame homes first only while the machine has not homed', async ({ page }) 
   await expect(page.getByTestId('frame-homing')).toHaveCount(0);
 });
 
+test('Start job homes before the job and again after it finishes, but not after Stop', async ({ page }) => {
+  test.setTimeout(90_000);
+  await newProject(page);
+  await page.getByTestId('tool-rect').click();
+  await dragOnCanvas(page, [0.45, 0.45], [0.5, 0.5]);
+  await connectVirtual(page);
+  await openConsole(page);
+  const log = page.getByTestId('console');
+  const input = page.getByTestId('console-input');
+  await input.fill('$$');
+  await input.press('Enter');
+  await expect(log).toContainText('$130=');
+  if (!((await log.textContent()) ?? '').includes('$22=1')) {
+    await input.fill('$22=1');
+    await input.press('Enter');
+  }
+
+  // Each line the console sent as exactly "$H" (not the "'$H'|'$X' to unlock" hint).
+  const homes = log.locator('.entry').filter({ hasText: /\$H\s*$/ });
+  const before = await homes.count();
+  const start = page.getByTestId('start-job');
+
+  // No "not homed" question: the job homes first, once the safety check is confirmed.
+  await start.click();
+  const dialog = page.getByTestId('safety-dialog');
+  await expect(dialog).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Start anyway' })).toHaveCount(0);
+  await expect(homes).toHaveCount(before);
+  await dialog.getByTestId('safety-check').click();
+  await page.getByTestId('safety-confirm').click();
+  await expect(start).toHaveText(/Homing…/);
+  await expect(start).toBeDisabled();
+  await expect(page.getByTestId('job-progress')).toBeVisible({ timeout: 15_000 });
+  await expect(homes).toHaveCount(before + 1);
+
+  // Finished: it homes again, then Start is ready for the next job.
+  await expect(page.getByText('Job complete')).toBeVisible({ timeout: 30_000 });
+  await expect(homes).toHaveCount(before + 2, { timeout: 10_000 });
+  await expect(start).toHaveText(/Start job/, { timeout: 15_000 });
+  await expect(page.getByTestId('machine-state')).toHaveText(/IDLE/i);
+
+  // Stopped: it homed before, but leaves the head where it stopped.
+  await start.click();
+  await page.getByTestId('safety-confirm').click();
+  await expect(page.getByTestId('job-progress')).toBeVisible({ timeout: 15_000 });
+  await expect(homes).toHaveCount(before + 3);
+  await page.keyboard.press('Escape');
+  await expect(page.getByText('Job stopped')).toBeVisible({ timeout: 10_000 });
+  await page.waitForTimeout(2000);
+  await expect(homes).toHaveCount(before + 3);
+});
+
 test('the Job origin is one compact row with Absolute and User; only User shows the anchor and origin buttons', async ({
   page,
 }) => {

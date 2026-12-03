@@ -577,6 +577,24 @@ is `cam/raster/depth.ts`; it runs on the preview worker.
   again 2026-12). A job that ran off its bed came from the old Current origin or an unchecked
   frame, not from the profile size.
 
+## Homing before and after every job
+
+- **Start job homes first, every time,** when the firmware homes (`$22=1`). Jobs are placed in
+  machine coordinates (Absolute and User origins), so homing first puts the burn where it shows
+  on the bed even if the head was bumped, pushed by hand or lost steps. This replaces the
+  "Machine not homed. Start anyway?" question, which now only appears when the app cannot home.
+- **Homing waits for the safety check.** The head only moves once the user has confirmed; Cancel
+  or Frame first in the pre-flight do not home.
+- **It homes again when the job finishes,** ready for the next one. Not after Stop, a failure or an
+  alarm: the head stays where it stopped, so the user can see what happened, and nothing moves on
+  its own after Stop.
+- **Stop during that homing** ends it quietly and the job does not start.
+- **Never with a rotary fitted.** A rotary takes the Y axis's place without a limit switch, and its
+  object sits under the head where it was set up. Frame skips its first homing then too. Machines
+  without homing (`$22=0`) are unchanged.
+- **No setting for it.** Homing takes seconds on a desktop laser, and an option to turn it off
+  would bring back the not-homed question.
+
 ## Boolean operations on images, without tracing
 
 - **An image takes part by its frame**, its rectangle on the bed. Its pixels are never traced:

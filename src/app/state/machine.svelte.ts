@@ -29,7 +29,7 @@ import { confirm } from '$lib/ui/confirm.svelte';
 import { errorMessage, reportError } from '$lib/ui/errors';
 import { toast } from '$lib/ui/toasts.svelte';
 import { ui } from './ui.svelte';
-import { setJobSettings } from 'libopenlaser/project';
+import { activeAccessory, setJobSettings } from 'libopenlaser/project';
 import { editor } from './editor.svelte';
 import { boundsKey, jobSummary, type JobSummary } from '../lib/job-summary';
 import { defaultMachineProfile } from 'libopenlaser/project';
@@ -138,8 +138,10 @@ class MachineController {
   safetyRequest = $state.raw<SafetyRequest | null>(null);
   /** A frame (single or looping) is in progress. */
   framing = $state(false);
-  /** Homing before a frame (the machine had not homed yet) is in progress. */
+  /** Homing the app started (before a frame, or before or after a job) is in progress. */
   autoHoming = $state(false);
+  /** Stop was pressed during that homing: it ends quietly, and the job does not start. */
+  private homingStopped = false;
   /** A Frame press is planning, homing or checking the machine, and not tracing yet. */
   frameStarting = $state(false);
   /**
@@ -609,23 +611,42 @@ class MachineController {
   private async homeIfNeeded(): Promise<boolean> {
     if (this.state.homed) return true;
     const absolute = editor.gcode !== null || editor.project?.jobSettings.origin === 'absolute';
-    if (!absolute || numericSetting(this.state.settings, 22) !== 1) return true;
+    if (!absolute || !this.canAutoHome()) return true;
+    return this.autoHome();
+  }
+
+  /**
+   * The app may home on its own: the firmware homes ($22=1) and no rotary is fitted. A rotary
+   * takes the Y axis's place, with no limit switch, and its object sits under the head where it
+   * was set up: homing would turn it, or move the head away from it.
+   */
+  private canAutoHome(): boolean {
+    if (numericSetting(this.state.settings, 22) !== 1) return false;
+    return activeAccessory(profiles.active, editor.project?.jobSettings)?.kind !== 'rotary';
+  }
+
+  /** Runs a homing cycle and waits for Idle. True when it ended Idle with no alarm. */
+  private async autoHome(): Promise<boolean> {
     // Not connected: the pre-flight that follows says so.
     const driver = this.driver;
     if (!driver) return true;
     if (this.autoHoming || this.jobActive) return false;
     this.autoHoming = true;
+    this.homingStopped = false;
     try {
+      // GRBL takes $H only when Idle, and a job's last moves can still be finishing.
+      await this.waitForIdle();
       toast.info('Homing…');
       await driver.home();
       // The controller reports Idle a moment after the homing cycle ends.
       await this.waitForIdle(HOMING_TIMEOUT_MS);
     } catch (error) {
-      toast.error(`Homing failed: ${errorMessage(error)}`);
+      if (!this.homingStopped) toast.error(`Homing failed: ${errorMessage(error)}`);
       return false;
     } finally {
       this.autoHoming = false;
     }
+    if (this.homingStopped) return false;
     if (this.state.status !== 'Idle' || this.state.alarm) {
       toast.error('Homing did not finish. Check the limit switches, then home or unlock the machine.');
       return false;
@@ -680,7 +701,10 @@ class MachineController {
       toast.error('Set a user origin first.');
       return;
     }
+    // Machines that home are homed before and after every job; this asks only when that is off.
+    const autoHome = this.canAutoHome();
     if (
+      !autoHome &&
       (origin === 'absolute' || editor.gcode) &&
       !this.state.homed &&
       numericSetting(this.state.settings, 22) === 1
@@ -719,7 +743,19 @@ class MachineController {
     }
     if (choice !== 'start') return;
     this.safetyConfirmed = true;
-    await this.run(job.lines, 'job', job.stats?.estimatedSeconds, job.offset, job.layerStarts);
+    // Home first, so the job burns where it shows on the bed even if the head was bumped or
+    // lost steps. Only after the safety check: the head moves once the user has confirmed.
+    if (autoHome && !(await this.autoHome())) return;
+    const outcome = await this.run(
+      job.lines,
+      'job',
+      job.stats?.estimatedSeconds,
+      job.offset,
+      job.layerStarts,
+    );
+    // Home again once the job has finished, ready for the next. Not after Stop or a failure:
+    // the head stays where it stopped so the user can see why.
+    if (autoHome && outcome === 'completed' && this.connected) await this.autoHome();
   }
 
   private async run(
@@ -805,6 +841,7 @@ class MachineController {
   /** Stop: no confirmation, it must be instant (SPEC §9.6, §11). */
   async stop(): Promise<void> {
     this.frameLoop = false;
+    if (this.autoHoming) this.homingStopped = true;
     // Jobs stop through the runner; a jog is cancelled; other motion is held, then reset.
     await this.connection?.stop().catch((error: unknown) => reportError(error, 'Stop'));
   }

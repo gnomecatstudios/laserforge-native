@@ -110,7 +110,7 @@
       items: [
         'Frame traces the job outline with the laser off. Turn on frame power in Machine profiles if you want a faint dot.',
         'Under Frame, pick Selected to trace only the selected objects, and Outline to trace snugly around round or odd shapes.',
-        'Start job checks the machine is idle and asks you to confirm safety on the first run.',
+        'Start job checks the machine is idle and asks you to confirm safety. Machines with limit switches home before the job and again when it finishes.',
         'Stop, or Esc, halts the laser at once. Pause holds motion and Resume continues.',
         'Overrides change speed and power live while a job runs.',
       ],

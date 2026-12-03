@@ -102,7 +102,7 @@ Laser Forge designs, previews and runs jobs on GRBL laser engravers and cutters.
 - **Keyboard shortcuts** for every tool (V select, N nodes, B draw path, H pan, R rectangle, E ellipse, S shapes, T text, M measure, O outline) and the usual commands. Press **?** for the full list.
 - **Preview** every burn and travel move, scrub through the job, and see a time estimate.
 - **Pricing calculator** beside Preview: how many pieces fit on a sheet (with a layout preview), cost per piece, a suggested retail price (cost × markup, plus fees), profit, and what you earn per hour. Pricing machine profiles (an OMTech K40 Plus to start) and product presets stay in this browser.
-- **Run jobs** with framing (once or looping, laser off or at low power), a visual pre-flight check, pause, resume, live speed and power overrides, and a Stop button that is always on screen (Esc works too).
+- **Run jobs** with framing (once or looping, laser off or at low power), a visual pre-flight check, homing before and after each job on machines with limit switches, pause, resume, live speed and power overrides, and a Stop button that is always on screen (Esc works too).
 - **Machine control**: jog pad, homing, set origin, alarm help, an always-visible console of every line sent and received, and a `$$` settings editor with backup and restore.
 - **70+ machine presets** from Ortur, Sculpfun, Atomstack, Two Trees, Creality and more, with automatic detection when you connect.
 - **CO₂ lasers**: tubes on GRBL boards connect over USB at constant power; Ruida machines (Thunder, Aeon, OMTech and others) get `.rd` job files to run from a USB stick.
