@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import {
+  fixedBedFor,
   GENERIC_BRAND,
   groupByBrand,
+  holdToFixedBed,
   MACHINE_PRESETS,
   machinePresetName,
   presetProfileFields,
@@ -87,6 +89,31 @@ describe('machine presets', () => {
       laserWatts: 45,
       supportsAirAssist: true,
     });
+  });
+
+  it('holds a K40+ profile to its 300 × 200 mm case, axis by axis', () => {
+    const k40plus = presetProfileFields(searchPresets('k40 plus')[0]!);
+    const profile = { name: k40plus.name!, bedWidth: 500, bedHeight: 300 };
+    expect(fixedBedFor(profile)).toEqual({ width: 300, height: 200 });
+    // A controller's stock 500 × 300 travel comes back to the machine's bed.
+    expect(holdToFixedBed(profile)).toEqual({ ...profile, bedWidth: 300, bedHeight: 200 });
+    // A smaller usable area stays; only the axis past the case changes.
+    expect(holdToFixedBed({ ...profile, bedWidth: 290, bedHeight: 250 })).toMatchObject({
+      bedWidth: 290,
+      bedHeight: 200,
+    });
+    const fits = { ...profile, bedWidth: 300, bedHeight: 200 };
+    expect(holdToFixedBed(fits)).toBe(fits);
+  });
+
+  it('leaves other machines, and a renamed K40+, at any size', () => {
+    const generic = { name: 'Generic GRBL laser 400 × 400', bedWidth: 500, bedHeight: 300 };
+    expect(fixedBedFor(generic)).toBeNull();
+    expect(holdToFixedBed(generic)).toBe(generic);
+    const k40 = { name: 'K40 CO₂ with GRBL board', bedWidth: 330, bedHeight: 230 };
+    expect(holdToFixedBed(k40)).toBe(k40);
+    const renamed = { name: 'My modded K40+', bedWidth: 500, bedHeight: 300 };
+    expect(holdToFixedBed(renamed)).toBe(renamed);
   });
 
   it('sets LaserPeckers up for their own protocol at 460800 baud, homed top left', () => {

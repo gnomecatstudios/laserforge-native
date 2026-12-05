@@ -119,6 +119,57 @@ test('a K40 Plus never frames or starts a job that leaves its 300 × 200 mm bed'
   await page.getByRole('button', { name: 'Cancel' }).click();
 });
 
+test('a K40 Plus profile saved at 500 × 300 mm comes back to its 300 × 200 mm bed', async ({ page }) => {
+  await newProject(page);
+  await pickMachine(page, 'k40 plus', /Plus 45W/);
+  await expect(page.getByTestId('machine-menu')).toContainText('300 × 200');
+  // The size a controller's stock $130/$131 put in the profile before the bed was held.
+  await page.evaluate(
+    () =>
+      new Promise<void>((resolve, reject) => {
+        const open = indexedDB.open('openlaser');
+        open.onerror = () => reject(open.error);
+        open.onsuccess = () => {
+          const db = open.result;
+          const store = db.transaction('profiles', 'readwrite').objectStore('profiles');
+          const all = store.getAll();
+          all.onsuccess = () => {
+            const k40 = (all.result as Array<{ name: string }>).find(
+              (p) => p.name === 'K40 Plus 45W (OMTech K40+)',
+            );
+            if (!k40) return reject(new Error('No K40+ profile'));
+            const put = store.put({ ...k40, bedWidth: 500, bedHeight: 300 });
+            put.onsuccess = () => {
+              db.close();
+              resolve();
+            };
+            put.onerror = () => reject(put.error);
+          };
+        };
+      }),
+  );
+
+  // A reload reopens the project, or the start page when its autosave had not landed yet.
+  await page.reload();
+  const start = page.getByTestId('new-project');
+  await start.or(page.getByTestId('workspace')).first().waitFor();
+  if (await start.isVisible()) await start.click();
+  await expect(page.getByTestId('workspace')).toBeVisible();
+  await expect(page.getByTestId('machine-menu')).toContainText('300 × 200');
+  await openMachine(page);
+  await page.getByTestId('change-machine').click();
+  await page.getByRole('button', { name: 'Edit machine profiles' }).click();
+  const dialog = page.getByTestId('profiles-dialog');
+  await expect(dialog.getByRole('button', { name: /K40 Plus 45W/ })).toContainText('300 × 200 mm');
+  const width = dialog.getByLabel('Bed width', { exact: true });
+  await expect(width).toHaveValue('300');
+  // Typing past the case stops at it.
+  await width.fill('500');
+  await width.press('Enter');
+  await expect(width).toHaveValue('300');
+  await expect(dialog.getByLabel('Bed height', { exact: true })).toHaveValue('200');
+});
+
 test('a G-code file that runs past the K40 Plus bed is refused', async ({ page }) => {
   await newProject(page);
   await pickMachine(page, 'k40 plus', /Plus 45W/);

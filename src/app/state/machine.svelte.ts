@@ -34,7 +34,12 @@ import { editor } from './editor.svelte';
 import { boundsKey, jobSummary, type JobSummary } from '../lib/job-summary';
 import { defaultMachineProfile } from 'libopenlaser/project';
 import { bestGuess, detectPresets, isGenericProfileName, type DetectedPreset } from 'libopenlaser/project';
-import { machinePresetName, presetProfileFields, type MachinePreset } from 'libopenlaser/project';
+import {
+  fixedBedFor,
+  machinePresetName,
+  presetProfileFields,
+  type MachinePreset,
+} from 'libopenlaser/project';
 import { appendCapped, ConsoleBatcher, JobWakeLock } from './machine-support';
 import { preferences } from './preferences.svelte';
 import { preview } from './preview.svelte';
@@ -328,7 +333,17 @@ class MachineController {
       travelY !== null &&
       (Math.abs(travelX - profile.bedWidth) > BED_SIZE_TOLERANCE_MM ||
         Math.abs(travelY - profile.bedHeight) > BED_SIZE_TOLERANCE_MM);
-    if (mismatch && !identified) {
+    // A machine whose case fixes its bed keeps it: more travel than that is the controller's stock
+    // $130/$131, not the machine, so offer to correct the controller instead.
+    const fixed = fixedBedFor(profiles.active);
+    if (
+      fixed &&
+      travelX !== null &&
+      travelY !== null &&
+      (travelX > fixed.width + BED_SIZE_TOLERANCE_MM || travelY > fixed.height + BED_SIZE_TOLERANCE_MM)
+    ) {
+      this.warnTravelPastBed(travelX, travelY, fixed);
+    } else if (mismatch && !identified) {
       const ok = await confirm({
         title: 'Update the bed size?',
         message: `The machine reports ${travelX} × ${travelY} mm of travel. Your profile says ${profile.bedWidth} × ${profile.bedHeight} mm.`,
@@ -383,7 +398,8 @@ class MachineController {
     }
     const name = machinePresetName(chosen);
     const existing = profiles.list.find((p) => p.name === name);
-    // The controller's own travel is the truth for soft limits; the preset fills the rest.
+    // The controller's own travel is the truth for soft limits; the preset fills the rest. A
+    // machine whose case fixes its bed never grows past it (profiles.save holds it there).
     const size = travelX && travelY ? { bedWidth: travelX, bedHeight: travelY } : {};
     if (existing) {
       await profiles.save({ ...existing, ...size });
@@ -395,6 +411,33 @@ class MachineController {
     }
     toast.success(`Machine set to ${name}`);
     return true;
+  }
+
+  /** The controller reports more travel than the machine's fixed bed; the profile keeps the bed. */
+  private warnTravelPastBed(travelX: number, travelY: number, bed: { width: number; height: number }): void {
+    toast.warning(
+      `The controller's travel ($130/$131) is ${travelX} × ${travelY} mm, but the ${profiles.active.name} bed is ${bed.width} × ${bed.height} mm. The profile stays at ${bed.width} × ${bed.height}.`,
+      { duration: 0, action: { label: 'Fix controller', run: () => void this.writeTravel(bed) } },
+    );
+  }
+
+  /** Writes a bed size to $130/$131, which GRBL's homing and soft limits use. */
+  async writeTravel(bed: { width: number; height: number }): Promise<boolean> {
+    const ok = await confirm({
+      title: 'Set the controller travel?',
+      message: `This writes $130=${bed.width} and $131=${bed.height} to the controller, so its homing and soft limits match the ${bed.width} × ${bed.height} mm bed.`,
+      confirmLabel: 'Set travel',
+    });
+    if (!ok || !this.driver) return false;
+    try {
+      await this.driver.writeSetting(130, String(bed.width));
+      await this.driver.writeSetting(131, String(bed.height));
+      toast.success(`Controller travel set to ${bed.width} × ${bed.height} mm`);
+      return true;
+    } catch (error) {
+      toast.error(`Could not set the travel: ${errorMessage(error)}`);
+      return false;
+    }
   }
 
   async enableLaserMode(): Promise<boolean> {

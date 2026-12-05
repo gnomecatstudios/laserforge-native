@@ -1,5 +1,5 @@
 /** Machine profiles, persisted in IndexedDB. One profile is active at a time. */
-import { defaultMachineProfile } from 'libopenlaser/project';
+import { defaultMachineProfile, holdToFixedBed } from 'libopenlaser/project';
 import type { Id, MachineProfile } from 'libopenlaser/project';
 import { deleteProfile, getSetting, listProfiles, saveProfile, setSetting } from '$lib/storage/db';
 
@@ -15,6 +15,15 @@ class Profiles {
   async load(): Promise<void> {
     // Profiles saved by older versions gain fields added since, at their defaults.
     let list = (await listProfiles()).map((p) => defaultMachineProfile({ ...p }));
+    // A machine whose case fixes its bed (the OMTech K40+) loses any size past it, such as a
+    // controller's stock $130/$131 adopted on connect. The corrected profile is stored.
+    list = await Promise.all(
+      list.map(async (p) => {
+        const held = holdToFixedBed(p);
+        if (held !== p) await saveProfile(held);
+        return held;
+      }),
+    );
     if (list.length === 0) {
       const profile = defaultMachineProfile();
       await saveProfile(profile);
@@ -31,7 +40,8 @@ class Profiles {
     await setSetting('activeProfileId', id);
   }
 
-  async save(profile: MachineProfile): Promise<void> {
+  async save(change: MachineProfile): Promise<void> {
+    const profile = holdToFixedBed(change);
     await saveProfile(profile);
     const others = this.list.filter((p) => p.id !== profile.id);
     this.list = [...others, profile].sort((a, b) => a.name.localeCompare(b.name));

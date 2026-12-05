@@ -9,7 +9,8 @@
  * CO₂ machines on Ruida controllers (home at the top right) run exported .rd files; sizes from the
  * makers' spec pages (Thunder Laser, Aeon, OMTech), checked 2026-10. A K40 with a GRBL board
  * connects like any GRBL laser. The OMTech K40+ (300 × 200 mm, 45 W, from OMTech's manual and
- * listing, 2026-11) ships a Cortex-M3 board rather than a Ruida, so it is listed as GRBL too.
+ * listing, 2026-11, checked again 2026-12) ships a Cortex-M3 board rather than a Ruida, so it is
+ * listed as GRBL too. Its bed is fixed (see `fixedBed`).
  *
  * LaserPecker LP2 and LP3 speak their own protocol over Bluetooth or USB (460800 baud) and work from
  * the top-left corner. LP2: 100 × 100 mm, slide 100 × 300, rotary up to 628 mm around. LP3:
@@ -44,6 +45,12 @@ export interface MachinePreset {
   laserSources?: LaserSource[];
   accessories?: MachineAccessory[];
   flatModeGcode?: string;
+  /**
+   * The machine's case stops the head at this size, so a bigger bed is wrong: it came from a
+   * controller's stock $130/$131 or a typo, and would let jobs and frames drive the head into the
+   * frame. Profiles of this machine (by preset name) are held to it.
+   */
+  fixedBed?: boolean;
 }
 
 export const GENERIC_BRAND = 'Generic';
@@ -153,6 +160,7 @@ export const MACHINE_PRESETS: readonly MachinePreset[] = [
     bedHeight: 200,
     originCorner: 'tl',
     laserType: 'co2',
+    fixedBed: true,
   },
   ruida('Thunder Laser', 'Nova 24', 600, 400),
   ruida('Thunder Laser', 'Nova 35', 900, 600),
@@ -234,6 +242,32 @@ export const MACHINE_PRESETS: readonly MachinePreset[] = [
 
 export function machinePresetName(preset: Pick<MachinePreset, 'brand' | 'model'>): string {
   return preset.brand === GENERIC_BRAND ? `Generic ${preset.model}` : `${preset.brand} ${preset.model}`;
+}
+
+/** The largest bed a profile can have when it names a machine whose case fixes it (`fixedBed`). */
+export function fixedBedFor(
+  profile: Pick<MachineProfile, 'name'>,
+  presets: readonly MachinePreset[] = MACHINE_PRESETS,
+): { width: number; height: number } | null {
+  const preset = presets.find((p) => p.fixedBed && machinePresetName(p) === profile.name);
+  return preset ? { width: preset.bedWidth, height: preset.bedHeight } : null;
+}
+
+/**
+ * The profile with its bed cut back to its machine's fixed size, axis by axis; the same object
+ * when it already fits. A smaller bed stays: the usable area is often a little short of the spec.
+ */
+export function holdToFixedBed<P extends Pick<MachineProfile, 'name' | 'bedWidth' | 'bedHeight'>>(
+  profile: P,
+  presets: readonly MachinePreset[] = MACHINE_PRESETS,
+): P {
+  const fixed = fixedBedFor(profile, presets);
+  if (!fixed || (profile.bedWidth <= fixed.width && profile.bedHeight <= fixed.height)) return profile;
+  return {
+    ...profile,
+    bedWidth: Math.min(profile.bedWidth, fixed.width),
+    bedHeight: Math.min(profile.bedHeight, fixed.height),
+  };
 }
 
 /** Optical watts from a model name with one rating ("S30 Pro (10W)"); none for "10W / 20W". */

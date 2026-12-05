@@ -583,6 +583,15 @@ is `cam/raster/depth.ts`; it runs on the preview worker.
 - **The OMTech K40+ stays 300 × 200 mm,** OMTech's published 8 × 12 in engraving area (checked
   again 2026-12). A job that ran off its bed came from the old Current origin or an unchecked
   frame, not from the profile size.
+- **A K40+ profile never grows past 300 × 200 mm.** Its case stops the head there, so the preset is
+  marked `fixedBed`. A saved K40+ profile showed 500 × 300 mm (19.69 × 11.81 in), the kind of size
+  a controller's stock $130/$131 put in a profile through "Use machine size" or the machine picker.
+  Profiles named after a fixed-bed preset are cut back to it, axis by axis, when they load and
+  whenever they are saved; a smaller usable area stays. On connect, a controller claiming more
+  travel than the bed gets a warning with "Fix controller", which writes the bed to $130/$131 so
+  homing and soft limits agree, instead of the offer to adopt its size. The bed fields stop at the
+  case and say so. A renamed profile is free of the rule, for a modified machine. The profile
+  list shows sizes with their unit, in mm or in as set in Preferences, rather than bare mm.
 
 ## Homing before and after every job
 

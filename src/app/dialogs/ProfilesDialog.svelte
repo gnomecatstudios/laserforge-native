@@ -15,7 +15,7 @@
   import { toast } from '$lib/ui/toasts.svelte';
   import { errorMessage } from '$lib/ui/errors';
   import { defaultMachineProfile, laserTypeDefaults, MAX_FRAME_POWER_PERCENT } from 'libopenlaser/project';
-  import { presetProfileFields, type MachinePreset } from 'libopenlaser/project';
+  import { fixedBedFor, presetProfileFields, type MachinePreset } from 'libopenlaser/project';
   import PresetPicker from './PresetPicker.svelte';
   import ProfileHardware from './ProfileHardware.svelte';
   import { makeId } from 'libopenlaser/project';
@@ -26,7 +26,7 @@
   import { ADAPTERS, adapterFor, CONTROLLER_IDS } from '../machines/registry';
   import { ui } from '../state/ui.svelte';
   import { preferences } from '../state/preferences.svelte';
-  import { speedUnitLabel } from '../lib/units';
+  import { sizeText, speedUnitLabel } from '../lib/units';
 
   const system = $derived(preferences.value.units);
 
@@ -98,6 +98,13 @@
       toast.success(`Saved ${selected.name}`);
     else if (outcome.status === 'failed') toast.error(outcome.reason);
   }
+  /** A machine whose case fixes its bed (the OMTech K40+): the bed fields stop there. */
+  const fixedBed = $derived(fixedBedFor(selected));
+  const fixedBedHint = $derived(
+    fixedBed
+      ? `This machine's case stops the head at ${sizeText(fixedBed.width, fixedBed.height, system, 0)}`
+      : undefined,
+  );
   /** G-code settings (S range, baud, jogging, framing, header) show only for G-code machines. */
   const grbl = $derived(adapterFor(selected.controller).capabilities.gcode);
 </script>
@@ -115,7 +122,7 @@
               onclick={() => (selectedId = p.id)}
             >
               <span class="name">{p.name}</span>
-              <span class="mono muted small">{p.bedWidth} × {p.bedHeight}</span>
+              <span class="mono muted small">{sizeText(p.bedWidth, p.bedHeight, system, 0)}</span>
               {#if p.id === profiles.activeId}<Check size={14} />{/if}
             </button>
           </li>
@@ -220,16 +227,18 @@
         <div class="grid">
           <LengthField
             label="Bed width"
+            hint={fixedBedHint}
             value={selected.bedWidth}
             min={10}
-            max={3000}
+            max={fixedBed?.width ?? 3000}
             onchange={(v) => patch({ bedWidth: v })}
           />
           <LengthField
             label="Bed height"
+            hint={fixedBedHint}
             value={selected.bedHeight}
             min={10}
-            max={3000}
+            max={fixedBed?.height ?? 3000}
             onchange={(v) => patch({ bedHeight: v })}
           />
           <NumberField
