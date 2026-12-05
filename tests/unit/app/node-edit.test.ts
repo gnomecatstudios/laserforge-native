@@ -285,3 +285,230 @@ describe('moving several nodes as a group', () => {
     expect(moved.has('c')).toBe(false);
   });
 });
+
+import fc from 'fast-check';
+import { flattenPath, signedArea } from 'libopenlaser/geometry';
+import { anchorsAt, joinNodes } from '../../../src/app/canvas/node-edit';
+describe('joining nodes', () => {
+  type Segment = PathData['segments'][number];
+  const pt = (x: number, y: number) => ({ x, y });
+  const line = (x: number, y: number): Segment => ({ type: 'L', to: pt(x, y) });
+  const key = (points: { x: number; y: number }[]) => {
+    const forward = points.map((p) => `${p.x},${p.y}`).join(' ');
+    const back = [...points]
+      .reverse()
+      .map((p) => `${p.x},${p.y}`)
+      .join(' ');
+    return forward < back ? forward : back;
+  };
+  /** Every piece of line the paths draw, either way round, closing lines included. */
+  const drawn = (paths: PathData[]) =>
+    new Set(
+      paths.flatMap((p) => {
+        const last = p.segments.at(-1)?.to ?? p.start;
+        const closing = p.closed && (last.x !== p.start.x || last.y !== p.start.y);
+        let from = p.start;
+        return [...p.segments, ...(closing ? [{ type: 'L' as const, to: p.start }] : [])].flatMap((s) => {
+          const points = s.type === 'L' ? [from, s.to] : [from, s.c1, s.c2, s.to];
+          const still = s.type === 'L' && from.x === s.to.x && from.y === s.to.y;
+          from = s.to;
+          return still ? [] : [key(points)];
+        });
+      }),
+    );
+  const area = (p: PathData) => Math.abs(signedArea(flattenPath(p).points));
+  const node = (path: number, index: number) => ({ path, index });
+
+  // A closed outline round a leg that hangs down from the top edge and stops short of the floor,
+  // like a figure's leg in a traced emblem. The leg's left foot is (4, 3); below it on the floor is
+  // a node at (4, 0).
+  const legged: PathData = {
+    start: pt(0, 0),
+    closed: true,
+    segments: [
+      line(4, 0),
+      line(10, 0),
+      line(10, 10),
+      line(6, 10),
+      line(6, 3),
+      line(4, 3),
+      line(4, 10),
+      line(0, 10),
+    ],
+  };
+  const foot = node(0, 5);
+  const floor = node(0, 0);
+
+  it('joins a closed outline to itself by splitting it into two closed outlines that share the line', () => {
+    const paths = joinNodes([legged], foot, floor);
+    expect(paths).toEqual([
+      {
+        start: pt(4, 0),
+        closed: true,
+        segments: [line(10, 0), line(10, 10), line(6, 10), line(6, 3), line(4, 3)],
+      },
+      { start: pt(4, 3), closed: true, segments: [line(4, 10), line(0, 10), line(0, 0), line(4, 0)] },
+    ]);
+    // Nothing drawn is lost, the only thing added is the line from the foot to the floor, and the
+    // two halves fill exactly what the outline filled.
+    expect(drawn(paths)).toEqual(new Set([...drawn([legged]), key([pt(4, 3), pt(4, 0)])]));
+    expect(area(paths[0]) + area(paths[1])).toBeCloseTo(area(legged), 9);
+    expect(legged.segments).toHaveLength(8);
+  });
+
+  it('picks every copy of the joined nodes', () => {
+    const paths = joinNodes([legged], floor, foot);
+    expect(anchorsAt(paths, [pt(4, 0), pt(4, 3)])).toEqual([
+      node(0, -1),
+      node(0, 4),
+      node(1, -1),
+      node(1, 3),
+    ]);
+  });
+
+  it('closes an open path when its two ends are joined, merging them when they meet', () => {
+    const open: PathData = { start: pt(0, 0), closed: false, segments: [line(10, 0), line(10, 10)] };
+    expect(joinNodes([open], node(0, 1), node(0, -1))).toEqual([{ ...open, closed: true }]);
+    const around: PathData = { ...open, segments: [...open.segments, line(0, 0)] };
+    const [closed] = joinNodes([around], node(0, -1), node(0, 2));
+    expect(closed).toEqual({ ...around, closed: true });
+    expect(pathNodes([closed]).filter((n) => !n.control)).toHaveLength(3);
+  });
+
+  it('closes the loop of an open path whose end comes back to its middle, leaving the rest open', () => {
+    // A "6": down the stem from (0, 10), round the bowl, ending at (1, 5) beside the stem.
+    const six: PathData = {
+      start: pt(0, 10),
+      closed: false,
+      segments: [line(0, 5), line(0, 0), line(5, 0), line(5, 5), line(1, 5)],
+    };
+    expect(joinNodes([six], node(0, 4), node(0, 0))).toEqual([
+      { start: pt(0, 10), closed: false, segments: [line(0, 5)] },
+      { start: pt(0, 5), closed: true, segments: [line(0, 0), line(5, 0), line(5, 5), line(1, 5)] },
+    ]);
+    // Two middle nodes: the stretch between them closes, with open paths either side.
+    expect(joinNodes([six], node(0, 0), node(0, 3))).toEqual([
+      { start: pt(0, 10), closed: false, segments: [line(0, 5)] },
+      { start: pt(0, 5), closed: true, segments: [line(0, 0), line(5, 0), line(5, 5)] },
+      { start: pt(5, 5), closed: false, segments: [line(1, 5)] },
+    ]);
+  });
+
+  it('leaves neighbours on a straight segment as they are, and closes a curve between them', () => {
+    const paths = [legged];
+    expect(joinNodes(paths, node(0, 0), node(0, 1))).toBe(paths);
+    // The start and the last node are neighbours across the closing line.
+    expect(joinNodes(paths, node(0, -1), node(0, 7))).toBe(paths);
+    const open = [{ start: pt(0, 0), closed: false, segments: [line(5, 0), line(5, 5)] }];
+    expect(joinNodes(open, node(0, -1), node(0, 0))).toBe(open);
+    // The cubic test path has two anchors with a curve each way: joining them makes two D shapes.
+    const [d1, d2] = joinNodes([path], node(0, -1), node(0, 0));
+    expect(d1).toEqual({ start: path.start, closed: true, segments: [path.segments[0]] });
+    expect(d2).toEqual({ start: path.segments[0].to, closed: true, segments: [path.segments[1]] });
+  });
+
+  it('merges two open ends into one path, walking each the right way round', () => {
+    const curve: PathData = {
+      start: pt(0, 0),
+      closed: false,
+      segments: [{ type: 'C', c1: pt(2, 4), c2: pt(8, 4), to: pt(10, 0) }],
+    };
+    const stroke: PathData = { start: pt(20, 0), closed: false, segments: [line(30, 0)] };
+    const rest: PathData = { start: pt(50, 50), closed: true, segments: [line(60, 50), line(60, 60)] };
+    // The curve's start and the stroke's end: the stroke leads, so neither is walked backwards.
+    expect(joinNodes([curve, rest, stroke], node(0, -1), node(2, 0))).toEqual([
+      { start: pt(20, 0), closed: false, segments: [line(30, 0), line(0, 0), ...curve.segments] },
+      rest,
+    ]);
+    // Both starts: one must turn round. The earlier path does, its curve handles swapping over.
+    expect(joinNodes([curve, rest, stroke], node(2, -1), node(0, -1))).toEqual([
+      {
+        start: pt(10, 0),
+        closed: false,
+        segments: [{ type: 'C', c1: pt(8, 4), c2: pt(2, 4), to: pt(0, 0) }, line(20, 0), line(30, 0)],
+      },
+      rest,
+    ]);
+    // Ends that meet join without a line between them.
+    const meeting: PathData = { start: pt(10, 0), closed: false, segments: [line(10, 10)] };
+    expect(joinNodes([curve, meeting], node(1, -1), node(0, 0))).toEqual([
+      { ...curve, segments: [...curve.segments, line(10, 10)] },
+    ]);
+  });
+
+  it('reaches an open end out to a node of another path, leaving that path alone', () => {
+    const leg: PathData = { start: pt(0, 0), closed: false, segments: [line(5, 0)] };
+    const ring: PathData = {
+      start: pt(10, -5),
+      closed: true,
+      segments: [line(10, 5), line(20, 5), line(20, -5)],
+    };
+    const reached = { ...leg, segments: [line(5, 0), line(10, 5)] };
+    for (const [a, b] of [
+      [node(0, 0), node(1, 0)],
+      [node(1, 0), node(0, 0)],
+    ]) {
+      const [extended, same] = joinNodes([leg, ring], a, b);
+      expect(extended).toEqual(reached);
+      expect(same).toBe(ring);
+    }
+    // An end a hair away from the node lands exactly on it.
+    const near: PathData = { start: pt(0, 0), closed: false, segments: [line(10, 5 + 1e-9)] };
+    expect(joinNodes([near, ring], node(0, 0), node(1, 0))[0].segments).toEqual([line(10, 5)]);
+  });
+
+  it('adds a line of its own between nodes of two closed paths, unless they already meet', () => {
+    const inner: PathData = { start: pt(2, 2), closed: true, segments: [line(3, 2), line(3, 3)] };
+    const outer: PathData = { start: pt(0, 0), closed: true, segments: [line(10, 0), line(10, 10)] };
+    expect(joinNodes([outer, inner], node(1, 0), node(0, 0))).toEqual([
+      outer,
+      inner,
+      { start: pt(3, 2), closed: false, segments: [line(10, 0)] },
+    ]);
+    const touching: PathData = { start: pt(10, 0), closed: true, segments: [line(12, 0), line(12, 2)] };
+    const paths = [outer, touching];
+    expect(joinNodes(paths, node(0, 0), node(1, -1))).toBe(paths);
+  });
+
+  it('refuses curve handles, unknown nodes and a node joined to itself', () => {
+    const paths = [legged, path];
+    expect(joinNodes(paths, node(0, 0), node(0, 0))).toBe(paths);
+    expect(joinNodes(paths, { path: 1, index: 0, control: 'c1' }, node(0, 0))).toBe(paths);
+    expect(joinNodes(paths, node(0, 8), node(0, 0))).toBe(paths);
+    expect(joinNodes(paths, node(3, 0), node(0, 0))).toBe(paths);
+  });
+
+  it('never loses a segment, adds only the joining line, and never opens a closed path', () => {
+    const point = fc.record({ x: fc.integer({ min: 0, max: 3 }), y: fc.integer({ min: 0, max: 3 }) });
+    const segment = fc.oneof(
+      point.map((to): Segment => ({ type: 'L', to })),
+      fc.tuple(point, point, point).map(([c1, c2, to]): Segment => ({ type: 'C', c1, c2, to })),
+    );
+    const shape = fc.record({
+      start: point,
+      segments: fc.array(segment, { minLength: 1, maxLength: 6 }),
+      closed: fc.boolean(),
+    });
+    fc.assert(
+      fc.property(fc.array(shape, { minLength: 1, maxLength: 3 }), fc.nat(), fc.nat(), (paths, m, n) => {
+        const anchors = pathNodes(paths).filter((a) => !a.control);
+        const [a, b] = [anchors[m % anchors.length], anchors[n % anchors.length]];
+        const before = structuredClone(paths);
+        const after = joinNodes(paths, a, b);
+        expect(paths).toEqual(before);
+        if (after === paths) return;
+        const chord = key([a.point, b.point]);
+        const was = drawn(paths);
+        const now = drawn(after);
+        for (const k of was) expect(now.has(k), `kept ${k}`).toBe(true);
+        for (const k of now)
+          expect(was.has(k) || k === chord, `added only the joining line, not ${k}`).toBe(true);
+        const closedNow = drawn(after.filter((p) => p.closed));
+        for (const k of drawn(paths.filter((p) => p.closed)))
+          expect(closedNow.has(k), `${k} closed`).toBe(true);
+        for (const p of after) expect(p.segments.length).toBeGreaterThan(0);
+      }),
+      { numRuns: 2000 },
+    );
+  });
+});

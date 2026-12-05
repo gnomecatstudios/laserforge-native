@@ -348,3 +348,102 @@ test('a click on a node picks it without moving it', async ({ page }) => {
   await expect(picked(page)).toHaveCount(1);
   expectMoved(before, await nodeCentres(page), [], 0, 0);
 });
+
+/**
+ * A closed outline round a leg that hangs from the top edge and stops short of the floor, drawn
+ * with the pen in a 10 × 10 grid: the leg's left foot is at (4, 3), the floor node below it at
+ * (4, 0). Returns where each grid point is on screen.
+ */
+async function leggedOutline(page: Page) {
+  await newProject(page);
+  await page.getByTestId('tool-pen').click();
+  const box = (await page.getByTestId('bed-canvas').boundingBox())!;
+  const at = (x: number, y: number) => ({
+    x: box.x + box.width * (0.3 + x * 0.03),
+    y: box.y + box.height * (0.25 + (10 - y) * 0.04),
+  });
+  for (const [x, y] of [
+    [0, 0],
+    [4, 0],
+    [10, 0],
+    [10, 10],
+    [6, 10],
+    [6, 3],
+    [4, 3],
+    [4, 10],
+    [0, 10],
+    [0, 0],
+  ]) {
+    const p = at(x, y);
+    await page.mouse.click(p.x, p.y);
+  }
+  await expect(page.getByTestId('path-node')).toHaveCount(9);
+  return at;
+}
+
+async function shiftClick(page: Page, point: { x: number; y: number }) {
+  await page.keyboard.down('Shift');
+  await page.mouse.click(point.x, point.y);
+  await page.keyboard.up('Shift');
+}
+
+/** How many path nodes sit within a few pixels of a screen point. */
+async function nodesNear(page: Page, point: { x: number; y: number }) {
+  return (await nodeCentres(page)).filter((c) => Math.hypot(c.x - point.x, c.y - point.y) < 3).length;
+}
+
+test('J joins a leg to the floor of the same outline, in one undo step', async ({ page }) => {
+  const at = await leggedOutline(page);
+  const foot = at(4, 3);
+  const floor = at(4, 0);
+  // One node picked: J says how to pick a second instead of doing anything.
+  await page.mouse.click(foot.x, foot.y);
+  await page.keyboard.press('j');
+  await expect(page.getByText('Pick two nodes to join')).toBeVisible();
+  await expect(page.getByTestId('path-node')).toHaveCount(9);
+
+  await shiftClick(page, floor);
+  await expect(picked(page)).toHaveCount(2);
+  await page.keyboard.press('j');
+  // The outline splits into two closed outlines along the new line, each with its own copy of
+  // the foot and the floor node, and both copies of each stay picked.
+  await expect(page.getByTestId('path-node')).toHaveCount(11);
+  await expect(picked(page)).toHaveCount(4);
+  await expect(page.getByTestId('status-bar')).toContainText('1 object');
+  expect(await nodesNear(page, foot)).toBe(2);
+  expect(await nodesNear(page, floor)).toBe(2);
+
+  // Dragging the join moves every copy, so the outlines stay joined.
+  await dragFrom(page, foot, 0, 20);
+  expect(await nodesNear(page, { x: foot.x, y: foot.y + 20 })).toBe(2);
+  expect(await nodesNear(page, foot)).toBe(0);
+
+  await page.keyboard.press('ControlOrMeta+z');
+  await expect(page.getByTestId('path-node')).toHaveCount(11);
+  await page.keyboard.press('ControlOrMeta+z');
+  await expect(page.getByTestId('path-node')).toHaveCount(9);
+  expect(await nodesNear(page, foot)).toBe(1);
+  await page.keyboard.press('ControlOrMeta+Shift+z');
+  await expect(page.getByTestId('path-node')).toHaveCount(11);
+});
+
+test('right-clicking a picked node offers Join Nodes', async ({ page }) => {
+  const at = await leggedOutline(page);
+  const foot = at(4, 3);
+  const floor = at(4, 0);
+  await page.mouse.click(foot.x, foot.y);
+  await shiftClick(page, floor);
+  await page.mouse.click(floor.x, floor.y, { button: 'right' });
+  const join = page.getByTestId('menu-join-nodes');
+  await expect(join).toBeEnabled();
+  await join.click();
+  await expect(page.getByTestId('path-node')).toHaveCount(11);
+  // Neighbours on a straight edge are joined already: nothing changes.
+  const corner = at(10, 0);
+  const next = at(10, 10);
+  await page.mouse.click(corner.x, corner.y);
+  await shiftClick(page, next);
+  await page.keyboard.press('j');
+  await expect(page.getByText('Those nodes are already joined.')).toBeVisible();
+  await expect(page.getByTestId('path-node')).toHaveCount(11);
+});

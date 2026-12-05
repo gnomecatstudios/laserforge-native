@@ -24,6 +24,7 @@
   import ImageOff from '@lucide/svelte/icons/image-off';
   import ImageIcon from '@lucide/svelte/icons/image';
   import Grid3x3 from '@lucide/svelte/icons/grid-3x3';
+  import Waypoints from '@lucide/svelte/icons/waypoints';
   // Left-right mirror: a vertical axis with a triangle either side; top-bottom: a horizontal axis.
   import MirrorHorizontalIcon from '@lucide/svelte/icons/triangles-centerline-dashed-vertical';
   import MirrorVerticalIcon from '@lucide/svelte/icons/triangles-centerline-dashed-horizontal';
@@ -32,7 +33,8 @@
   import { ui } from '../state/ui.svelte';
   import { editor } from '../state/editor.svelte';
   import * as actions from '../edit-actions';
-  import { BOOLEAN_COMMANDS, MIRROR_KEYS } from '../shortcuts';
+  import { BOOLEAN_COMMANDS, JOIN_NODES_KEYS, MIRROR_KEYS } from '../shortcuts';
+  import { joinPickedNodes, nodeSelection } from '../state/nodes.svelte';
   import { formatCombo } from '../lib/keys';
   import { booleanSelection, booleanSelectionIssue } from '../unite';
   import { groupSelection, ungroupSelection, renameGroup } from '../group-actions';
@@ -64,6 +66,9 @@
       ),
   );
   const issue = $derived(open ? booleanSelectionIssue() : null);
+  /** Nodes tool: Join Nodes leads the menu, greyed out with the reason until two nodes are picked. */
+  const nodeTool = $derived(editor.tool === 'node' && editor.view === 'design');
+  const joinIssue = $derived(open && nodeTool ? nodeSelection.joinIssue() : null);
   /** Per operation: an image that comes first can only be cut down (Subtract, Intersect). */
   const operationIssue = (operation: BooleanOperation) => (open ? booleanSelectionIssue(operation) : null);
   /** Simplify works on unlocked vectors; images are traced from Edit image. */
@@ -150,6 +155,20 @@
       onCloseAutoFocus={() =>
         document.querySelector<HTMLCanvasElement>('[data-testid="bed-canvas"]')?.focus()}
     >
+      {#if nodeTool && selected.some((o) => o.kind === 'vector')}
+        <ContextMenu.Item
+          class="ol-menu-item"
+          disabled={!!joinIssue}
+          title={joinIssue ?? 'Connect the two picked nodes with a straight line.'}
+          onSelect={joinPickedNodes}
+          data-testid="menu-join-nodes"
+        >
+          <Waypoints size={15} /><span>Join Nodes</span><span class="ol-menu-keys mono"
+            >{formatCombo(JOIN_NODES_KEYS)}</span
+          >
+        </ContextMenu.Item>
+        <ContextMenu.Separator class="ol-menu-sep" />
+      {/if}
       {#if loneImage}
         {@const id = loneImage.id}
         <ContextMenu.Item

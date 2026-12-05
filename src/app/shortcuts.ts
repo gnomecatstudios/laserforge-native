@@ -7,7 +7,7 @@ import { groupSelection, ungroupSelection } from './group-actions';
 import { isTypingTarget, matches, ownsArrowKeys } from './lib/keys';
 import { editor } from './state/editor.svelte';
 import { pen } from './state/pen.svelte';
-import { nodeSelection } from './state/nodes.svelte';
+import { joinPickedNodes, nodeSelection } from './state/nodes.svelte';
 import { canvas } from './state/canvas.svelte';
 import { connectedSession } from './machines/registry';
 import { route } from './state/route.svelte';
@@ -63,6 +63,9 @@ export const UPDATE_KEYS = 'Mod+Alt+U';
 
 /** Mirror the selection. Plain H and V pick the Pan and Select tools. */
 export const MIRROR_KEYS = { horizontal: 'Shift+H', vertical: 'Shift+V' } as const;
+
+/** Nodes tool: join the two picked nodes with a line, or merge them when they meet. */
+export const JOIN_NODES_KEYS = 'J';
 
 /** Import a drawing: like Import image (Ctrl+I), keeping only the pen or marker ink. */
 export const DRAWING_KEYS = 'Mod+Alt+I';
@@ -220,6 +223,13 @@ export const SHORTCUTS: Shortcut[] = [
     run: () => actions.mirrorSelection('vertical'),
   },
   { keys: ['Mod+A'], label: 'Select all', group: 'Edit', when: designing, run: () => editor.selectAll() },
+  {
+    keys: [JOIN_NODES_KEYS],
+    label: 'Join two picked nodes (node tool)',
+    group: 'Edit',
+    when: () => hasSelection() && editor.tool === 'node',
+    run: joinPickedNodes,
+  },
   {
     keys: ['Delete', 'Backspace'],
     label: 'Delete node (node tool)',

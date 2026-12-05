@@ -1,7 +1,8 @@
 /** The nodes picked in the node editor, so Delete removes them rather than the whole object. */
 import { removeObjects, updateObject, type Project, type VectorObject } from 'libopenlaser/project';
+import { toast } from '$lib/ui/toasts.svelte';
 import { editor } from './editor.svelte';
-import { deleteNodes, pathNodes, type NodeRef } from '../canvas/node-edit';
+import { anchorPoint, anchorsAt, deleteNodes, joinNodes, pathNodes, type NodeRef } from '../canvas/node-edit';
 
 export interface PickedNode {
   objectId: string;
@@ -103,6 +104,41 @@ class NodeSelection {
   removeSelected(): boolean {
     return this.removeAll(this.targets());
   }
+
+  /** Why the picked nodes can't be joined, or null when two nodes of one shape are picked. */
+  joinIssue(): string | null {
+    const targets = this.targets();
+    if (targets.reduce((count, t) => count + t.nodes.length, 0) !== 2)
+      return 'Pick two nodes to join: click one, then Shift+click the other.';
+    if (targets.length !== 1) return 'Pick two nodes on the same shape to join them.';
+    return null;
+  }
+
+  /**
+   * Join the two picked nodes with a straight line, or merge them if they sit on the same spot,
+   * in one undo step (see `joinNodes`). The joined spots stay picked, every copy of them, so a
+   * drag moves the join as one. Returns why nothing was joined, or null.
+   */
+  join(): string | null {
+    const issue = this.joinIssue();
+    if (issue) return issue;
+    const [{ object, nodes }] = this.targets();
+    const [a, b] = nodes;
+    const paths = joinNodes(object.paths, a, b);
+    if (paths === object.paths) return 'Those nodes are already joined.';
+    const spots = [anchorPoint(object.paths, a)!, anchorPoint(object.paths, b)!];
+    editor.sealHistory();
+    editor.commit((p) => updateObject(p, object.id, { paths, shape: undefined }));
+    editor.sealHistory();
+    this.picked = anchorsAt(paths, spots).map((node) => ({ objectId: object.id, node }));
+    return null;
+  }
 }
 
 export const nodeSelection = new NodeSelection();
+
+/** Join the picked nodes (J), saying why when they can't be. */
+export function joinPickedNodes(): void {
+  const issue = nodeSelection.join();
+  if (issue) toast.info(issue);
+}

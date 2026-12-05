@@ -784,6 +784,8 @@
   <CanvasContextMenu
     disabled={!designing}
     oncontextmenu={(event) => {
+      // Picked nodes stay picked, so the menu can join them.
+      if (editor.tool === 'node' && nodeSelection.picked.length) return;
       const hit = hitAt(local(event));
       if (hit && !editor.selection.has(hit.id)) editor.select([hit.id]);
       else if (!hit) editor.clearSelection();

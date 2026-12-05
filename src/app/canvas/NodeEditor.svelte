@@ -28,6 +28,29 @@
   $effect(() => {
     if (editor.tool !== 'node' || editor.view !== 'design') nodeSelection.clear();
   });
+  // Right-clicking a node or the path opens the canvas menu (Join Nodes and the rest), as it does
+  // on the bed beneath, instead of the browser's own menu.
+  $effect(() => {
+    const forward = (event: MouseEvent) => {
+      const bedCanvas = document.querySelector('[data-testid="bed-canvas"]');
+      if (!bedCanvas) return;
+      event.preventDefault();
+      const { clientX, clientY, screenX, screenY } = event;
+      bedCanvas.dispatchEvent(
+        new MouseEvent('contextmenu', {
+          bubbles: true,
+          cancelable: true,
+          button: 2,
+          clientX,
+          clientY,
+          screenX,
+          screenY,
+        }),
+      );
+    };
+    host.addEventListener('contextmenu', forward);
+    return () => host.removeEventListener('contextmenu', forward);
+  });
   function screen(object: VectorObject, point: Vec2) {
     return bedToScreen(canvas.view, bed, apply(object.transform, point));
   }
@@ -213,7 +236,7 @@
     <p>
       Click a path to add a node; drag nodes or curve handles to edit. Drag a box or Shift+click to pick
       several nodes, then drag any of them to move them together, or press Delete (or Alt+click a node) to
-      remove them.
+      remove them. Pick two nodes and press J to join them.
     </p>
   {/if}
 </div>

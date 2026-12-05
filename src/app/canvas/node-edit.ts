@@ -137,6 +137,206 @@ function joinSegments(from: Vec2, a: Segment, b: Segment): Segment {
   };
 }
 
+/** Anchors closer than this (in the object's own units, millimetres) are the same spot. */
+const SAME_SPOT = 1e-6;
+
+const sameSpot = (a: Vec2, b: Vec2) => Math.hypot(a.x - b.x, a.y - b.y) <= SAME_SPOT;
+
+/** A path as its anchors and the segment leaving each one; a closed path's last segment returns to anchor 0. */
+interface Chain {
+  anchors: Vec2[];
+  segments: Segment[];
+  closed: boolean;
+}
+
+/** Anchor `k` of the chain is `NodeRef.index` `k - 1`; an implicit closing line becomes a segment. */
+function chainOf(path: PathData): Chain {
+  const last = path.segments.at(-1);
+  const explicitClose = path.closed && last?.to.x === path.start.x && last?.to.y === path.start.y;
+  const anchors = [path.start, ...path.segments.map((s) => s.to)];
+  const segments = [...path.segments];
+  if (explicitClose) anchors.pop();
+  else if (path.closed) segments.push({ type: 'L', to: path.start });
+  return { anchors, segments, closed: path.closed };
+}
+
+/** The segments from anchor `from` forward to anchor `to`, wrapping round a closed chain. */
+function run(chain: Chain, from: number, to: number): Segment[] {
+  const out: Segment[] = [];
+  for (let k = from; k !== to; k = (k + 1) % chain.anchors.length) out.push(chain.segments[k]);
+  return out;
+}
+
+/** The same segment ending exactly at `to`, its end handle carried along. */
+function landOn(segment: Segment, to: Vec2): Segment {
+  if (segment.type === 'L') return { type: 'L', to };
+  const dx = to.x - segment.to.x,
+    dy = to.y - segment.to.y;
+  return { ...segment, c2: { x: segment.c2.x + dx, y: segment.c2.y + dy }, to };
+}
+
+/** The same run of segments walked the other way, from its last anchor back to `start`. */
+function reversed(start: Vec2, segments: Segment[]): { start: Vec2; segments: Segment[] } {
+  const anchors = [start, ...segments.map((s) => s.to)];
+  return {
+    start: anchors.at(-1)!,
+    segments: segments
+      .map((s, k): Segment => {
+        const to = anchors[k];
+        return s.type === 'L' ? { type: 'L', to } : { type: 'C', c1: s.c2, c2: s.c1, to };
+      })
+      .reverse(),
+  };
+}
+
+/**
+ * A closed path along `segments` from `start`, back to `start` by a straight line (the implicit
+ * closure), or landing exactly on it when the run already ends there. Null when the loop adds
+ * nothing: a run that never leaves `start`, or one straight segment the closing line would only
+ * retrace.
+ */
+function loop(start: Vec2, segments: Segment[]): PathData | null {
+  const last = segments.at(-1);
+  if (!last) return null;
+  if (sameSpot(last.to, start)) {
+    if (segments.every((s) => s.type === 'L' && sameSpot(s.to, start))) return null;
+    return { start, segments: [...segments.slice(0, -1), landOn(last, start)], closed: true };
+  }
+  if (segments.length === 1 && last.type === 'L') return null;
+  return { start, segments, closed: true };
+}
+
+function openPiece(start: Vec2, segments: Segment[]): PathData[] {
+  return segments.length ? [{ start, segments, closed: false }] : [];
+}
+
+/**
+ * Joins anchors `i < j` of one path to each other. The stretch between them closes into a loop:
+ * a closed path splits into two closed paths that share the new line, and an open path keeps its
+ * parts before `i` and after `j` as open paths either side of the loop. Null when the anchors are
+ * already neighbours on a straight segment, so there is nothing to add.
+ */
+function joinWithin(chain: Chain, i: number, j: number): PathData[] | null {
+  const { anchors } = chain;
+  const merging = sameSpot(anchors[i], anchors[j]);
+  if (chain.closed) {
+    const loops = [loop(anchors[i], run(chain, i, j)), loop(anchors[j], run(chain, j, i))];
+    const kept = loops.filter((p): p is PathData => p !== null);
+    // One side vanished: a straight segment already joins them, unless they merged onto one spot.
+    if (!kept.length || (!merging && kept.length < 2)) return null;
+    return kept;
+  }
+  const head = run(chain, 0, i);
+  const body = loop(anchors[i], run(chain, i, j));
+  const tail = run(chain, j, anchors.length - 1);
+  if (!body) {
+    // Neighbours on the same spot: drop the step between them and carry straight on.
+    const rest = [...head, ...tail];
+    return merging && rest.length ? openPiece(anchors[0], rest) : null;
+  }
+  return [...openPiece(anchors[0], head), body, ...openPiece(anchors[j], tail)];
+}
+
+/**
+ * Connects two anchors of one object with a straight line, or merges them when they already sit
+ * on the same spot. Paths stay closed where they were closed, so fills and kerf offsets still
+ * work, and the laser can carry on from one piece into the next where they meet:
+ *
+ * - Two anchors on one path: the stretch between them closes into a loop. A closed outline splits
+ *   into two closed outlines sharing the new line; the two ends of an open path close it.
+ * - The ends of two open paths: the paths become one.
+ * - The end of an open path and any other anchor: the open path reaches out to it.
+ * - Otherwise the new line is a path of its own.
+ *
+ * Curve handles and unknown nodes are refused. Returns `paths` itself when nothing changes: the
+ * anchors are refused, already neighbours on a straight segment, or already meet.
+ */
+export function joinNodes(paths: PathData[], a: NodeRef, b: NodeRef): PathData[] {
+  if (a.control || b.control) return paths;
+  const pa = paths[a.path],
+    pb = paths[b.path];
+  if (!pa || !pb) return paths;
+  const ca = chainOf(pa),
+    cb = chainOf(pb);
+  let i = a.index + 1,
+    j = b.index + 1;
+  const valid = (c: Chain, k: number) => c.anchors.length >= 2 && k >= 0 && k < c.anchors.length;
+  if (!valid(ca, i) || !valid(cb, j)) return paths;
+
+  if (a.path === b.path) {
+    if (i === j) return paths;
+    const pieces = joinWithin(ca, Math.min(i, j), Math.max(i, j));
+    return pieces ? paths.flatMap((p, k) => (k === a.path ? pieces : [p])) : paths;
+  }
+
+  const isEnd = (c: Chain, k: number) => !c.closed && (k === 0 || k === c.anchors.length - 1);
+  // Lead with an open end when there is one, so `a` is the end that reaches out.
+  let [first, second, firstChain, secondChain] = [a.path, b.path, ca, cb];
+  if (!isEnd(ca, i) && isEnd(cb, j)) {
+    [first, second, firstChain, secondChain] = [b.path, a.path, cb, ca];
+    [i, j] = [j, i];
+  }
+  const target = secondChain.anchors[j];
+  const merging = sameSpot(firstChain.anchors[i], target);
+
+  if (!isEnd(firstChain, i)) {
+    if (merging) return paths;
+    return [...paths, { start: firstChain.anchors[i], segments: [{ type: 'L', to: target }], closed: false }];
+  }
+  if (!isEnd(secondChain, j)) {
+    // The open path reaches out from its joined end, so walk it to finish there.
+    const reach = endingAt(firstChain, i);
+    const end = reach.segments.at(-1)!;
+    if (merging && end.to.x === target.x && end.to.y === target.y) return paths;
+    const segments = merging
+      ? [...reach.segments.slice(0, -1), landOn(end, target)]
+      : [...reach.segments, { type: 'L' as const, to: target }];
+    return paths.map((p, k) => (k === first ? { start: reach.start, segments, closed: false } : p));
+  }
+  // Two open ends: one path. Lead with whichever needs fewer paths walked backwards (the earlier
+  // path on a tie), so each keeps the way it was drawn where it can.
+  let lead = { chain: firstChain, k: i, index: first };
+  let follow = { chain: secondChain, k: j, index: second };
+  const flips = (l: typeof lead, f: typeof lead) => Number(l.k === 0) + Number(f.k !== 0);
+  const swapped = flips(follow, lead) - flips(lead, follow) || follow.index - lead.index;
+  if (swapped < 0) [lead, follow] = [follow, lead];
+  const head = endingAt(lead.chain, lead.k);
+  const tail = startingAt(follow.chain, follow.k);
+  const joined: PathData = {
+    start: head.start,
+    segments: [
+      ...head.segments,
+      ...(merging ? [] : [{ type: 'L' as const, to: tail.start }]),
+      ...tail.segments,
+    ],
+    closed: false,
+  };
+  const keep = Math.min(first, second);
+  const drop = Math.max(first, second);
+  return paths.flatMap((p, k) => (k === keep ? [joined] : k === drop ? [] : [p]));
+}
+
+/** An open chain walked so it finishes at its end anchor `k`. */
+function endingAt(chain: Chain, k: number): { start: Vec2; segments: Segment[] } {
+  return k === 0
+    ? reversed(chain.anchors[0], chain.segments)
+    : { start: chain.anchors[0], segments: chain.segments };
+}
+
+/** An open chain walked so it begins at its end anchor `k`. */
+function startingAt(chain: Chain, k: number): { start: Vec2; segments: Segment[] } {
+  return k === 0
+    ? { start: chain.anchors[0], segments: chain.segments }
+    : reversed(chain.anchors[0], chain.segments);
+}
+
+/** Every anchor sitting on one of `spots`, such as the copies of a joined node in each path it joins. */
+export function anchorsAt(paths: PathData[], spots: Vec2[]): NodeRef[] {
+  return pathNodes(paths)
+    .filter((n) => !n.control && spots.some((spot) => sameSpot(spot, n.point)))
+    .map(({ path, index }) => ({ path, index }));
+}
+
 /** A path's anchors: its start and each segment end, less an explicit closing copy of the start. */
 export function anchorCount(path: PathData): number {
   const last = path.segments.at(-1);
