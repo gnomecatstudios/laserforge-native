@@ -24,12 +24,15 @@
   import ImageOff from '@lucide/svelte/icons/image-off';
   import ImageIcon from '@lucide/svelte/icons/image';
   import Grid3x3 from '@lucide/svelte/icons/grid-3x3';
+  // Left-right mirror: a vertical axis with a triangle either side; top-bottom: a horizontal axis.
+  import MirrorHorizontalIcon from '@lucide/svelte/icons/triangles-centerline-dashed-vertical';
+  import MirrorVerticalIcon from '@lucide/svelte/icons/triangles-centerline-dashed-horizontal';
   import { openMaterialTest } from '../state/material-test.svelte';
   import { engraveReference, traceByHand, useAsReference } from '../reference-actions';
   import { ui } from '../state/ui.svelte';
   import { editor } from '../state/editor.svelte';
   import * as actions from '../edit-actions';
-  import { BOOLEAN_COMMANDS } from '../shortcuts';
+  import { BOOLEAN_COMMANDS, MIRROR_KEYS } from '../shortcuts';
   import { formatCombo } from '../lib/keys';
   import { booleanSelection, booleanSelectionIssue } from '../unite';
   import { groupSelection, ungroupSelection, renameGroup } from '../group-actions';
@@ -320,6 +323,31 @@
             >
             <ContextMenu.Item class="ol-menu-item" onSelect={() => layoutAction('fit')}
               >Fit to Material</ContextMenu.Item
+            >
+          </ContextMenu.SubContent></ContextMenu.Portal
+        >
+      </ContextMenu.Sub>
+      <ContextMenu.Sub>
+        <ContextMenu.SubTrigger class="ol-menu-item" disabled={!editable} data-testid="menu-mirror"
+          ><span>Mirror</span><ChevronRight size={15} /></ContextMenu.SubTrigger
+        >
+        <ContextMenu.Portal
+          ><ContextMenu.SubContent class="ol-menu canvas-menu" data-canvas-menu collisionPadding={8}>
+            <ContextMenu.Item
+              class="ol-menu-item"
+              onSelect={() => actions.mirrorSelection('horizontal')}
+              data-testid="menu-mirror-horizontal"
+              ><MirrorHorizontalIcon size={15} /><span>Mirror Horizontally</span><span
+                class="ol-menu-keys mono">{formatCombo(MIRROR_KEYS.horizontal)}</span
+              ></ContextMenu.Item
+            >
+            <ContextMenu.Item
+              class="ol-menu-item"
+              onSelect={() => actions.mirrorSelection('vertical')}
+              data-testid="menu-mirror-vertical"
+              ><MirrorVerticalIcon size={15} /><span>Mirror Vertically</span><span class="ol-menu-keys mono"
+                >{formatCombo(MIRROR_KEYS.vertical)}</span
+              ></ContextMenu.Item
             >
           </ContextMenu.SubContent></ContextMenu.Portal
         >

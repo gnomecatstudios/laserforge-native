@@ -61,6 +61,9 @@ function bed() {
  */
 export const UPDATE_KEYS = 'Mod+Alt+U';
 
+/** Mirror the selection. Plain H and V pick the Pan and Select tools. */
+export const MIRROR_KEYS = { horizontal: 'Shift+H', vertical: 'Shift+V' } as const;
+
 /** Import a drawing: like Import image (Ctrl+I), keeping only the pen or marker ink. */
 export const DRAWING_KEYS = 'Mod+Alt+I';
 
@@ -201,6 +204,20 @@ export const SHORTCUTS: Shortcut[] = [
     group: 'Edit',
     when: hasSelection,
     run: () => actions.duplicateSelection(),
+  },
+  {
+    keys: [MIRROR_KEYS.horizontal],
+    label: 'Mirror horizontally',
+    group: 'Edit',
+    when: hasSelection,
+    run: () => actions.mirrorSelection('horizontal'),
+  },
+  {
+    keys: [MIRROR_KEYS.vertical],
+    label: 'Mirror vertically',
+    group: 'Edit',
+    when: hasSelection,
+    run: () => actions.mirrorSelection('vertical'),
   },
   { keys: ['Mod+A'], label: 'Select all', group: 'Edit', when: designing, run: () => editor.selectAll() },
   {

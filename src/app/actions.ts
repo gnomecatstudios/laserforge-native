@@ -426,6 +426,7 @@ export {
   cutSelection,
   deleteSelection,
   duplicateSelection,
+  mirrorSelection,
   nudge,
   paste,
 } from './edit-actions';

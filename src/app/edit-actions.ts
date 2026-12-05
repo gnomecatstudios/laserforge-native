@@ -1,5 +1,5 @@
 /** Clipboard and selection edits: copy, cut, paste, duplicate, delete, nudge. */
-import { multiply, translation } from 'libopenlaser/geometry';
+import { multiply, scalingAbout, translation } from 'libopenlaser/geometry';
 import { makeId } from 'libopenlaser/project';
 import {
   cloneGroupMetadata,
@@ -14,6 +14,7 @@ import { contourPaths, type ContourOptions } from 'libopenlaser/project';
 import type { Asset, Id, Layer, SceneObject, VectorObject, ObjectGroup } from 'libopenlaser/project';
 import { toast } from '$lib/ui/toasts.svelte';
 import { editor } from './state/editor.svelte';
+import { boundsOf, selectedObjects } from './lib/selection';
 
 /** Copied objects with their assets and layers, so a cut layer comes back with its settings. */
 let clipboard: { objects: SceneObject[]; assets: Asset[]; layers: Layer[]; groups: ObjectGroup[] } | null =
@@ -94,6 +95,32 @@ export function deleteSelection(): void {
   const ids = editor.selection;
   editor.commit((p) => removeObjects(p, ids));
   editor.clearSelection();
+}
+
+export type MirrorAxis = 'horizontal' | 'vertical';
+
+/**
+ * Mirrors the selection in place as one undo step: horizontally swaps left and right, vertically
+ * swaps top and bottom, about the centre of what can move. Works on shapes, text and images alike
+ * (a mirrored photo engraves mirrored, for glass or transfers). Locked objects stay as they are.
+ */
+export function mirrorSelection(axis: MirrorAxis): void {
+  const project = editor.project;
+  if (!project || editor.selection.size === 0) return;
+  const unlocked = selectedObjects(project, editor.selection).filter((o) => !o.locked);
+  if (!unlocked.length) {
+    toast.info('Locked objects cannot be mirrored. Unlock them first.');
+    return;
+  }
+  const bounds = boundsOf(unlocked);
+  if (!bounds) return;
+  const cx = (bounds.minX + bounds.maxX) / 2;
+  const cy = (bounds.minY + bounds.maxY) / 2;
+  const matrix = axis === 'horizontal' ? scalingAbout(-1, 1, cx, cy) : scalingAbout(1, -1, cx, cy);
+  const ids = editor.selection;
+  editor.sealHistory();
+  editor.commit((p) => transformObjects(p, ids, matrix));
+  editor.sealHistory();
 }
 
 export function nudge(dx: number, dy: number): void {

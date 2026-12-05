@@ -9,6 +9,12 @@
   import { currentBed } from '../state/work-area';
   import { flipsX, yGrowsDown } from '../canvas/viewport';
   import { boundsOf } from '../lib/selection';
+  // Left-right mirror: a vertical axis with a triangle either side; top-bottom: a horizontal axis.
+  import MirrorHorizontalIcon from '@lucide/svelte/icons/triangles-centerline-dashed-vertical';
+  import MirrorVerticalIcon from '@lucide/svelte/icons/triangles-centerline-dashed-horizontal';
+  import { mirrorSelection } from '../edit-actions';
+  import { MIRROR_KEYS } from '../shortcuts';
+  import { formatCombo } from '../lib/keys';
   import {
     rigidLayout,
     alignObjects,
@@ -161,6 +167,24 @@
         >
       {/each}
     </div>
+    <div class="buttons mirror" role="group" aria-label="Mirror">
+      <button
+        type="button"
+        class="btn ghost"
+        disabled={!movable.length}
+        onclick={() => mirrorSelection('horizontal')}
+        title="Mirror horizontally: swap left and right ({formatCombo(MIRROR_KEYS.horizontal)})"
+        data-testid="mirror-horizontal"><MirrorHorizontalIcon size={15} />Mirror H</button
+      >
+      <button
+        type="button"
+        class="btn ghost"
+        disabled={!movable.length}
+        onclick={() => mirrorSelection('vertical')}
+        title="Mirror vertically: swap top and bottom ({formatCombo(MIRROR_KEYS.vertical)})"
+        data-testid="mirror-vertical"><MirrorVerticalIcon size={15} />Mirror V</button
+      >
+    </div>
     {#if movable.length >= 3}
       <div class="buttons" role="group" aria-label="Distribution">
         <button type="button" class="btn ghost" onclick={() => distribute('x', 'centers')}
@@ -265,6 +289,12 @@
   .buttons button {
     flex: 1 1 28%;
     font-size: var(--ol-fs-sm);
+  }
+  .mirror button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
   }
   .fields {
     display: grid;
