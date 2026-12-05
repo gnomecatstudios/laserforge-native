@@ -9,12 +9,12 @@ Windows; desktop Raspberry Pi OS includes Chromium), which is not bundled.
 
 | System | Download |
 | --- | --- |
-| Windows x64 | [Portable ZIP](https://github.com/gnomecatstudios/laserforge-native/releases/download/v3.0.26/LaserForge-Portable-windows-x64-v3.0.26.zip) |
-| Linux x64 | [Portable ZIP](https://github.com/gnomecatstudios/laserforge-native/releases/download/v3.0.26/LaserForge-Portable-linux-x64-v3.0.26.zip) |
-| Raspberry Pi OS 64-bit (ARM64) | [Portable ZIP](https://github.com/gnomecatstudios/laserforge-native/releases/download/v3.0.26/LaserForge-Portable-RPi-ARM64-v3.0.26.zip) |
-| Raspberry Pi OS 32-bit (ARMv6+) | [Portable ZIP](https://github.com/gnomecatstudios/laserforge-native/releases/download/v3.0.26/LaserForge-Portable-RPi-ARM32-v3.0.26.zip) |
+| Windows x64 | [Portable ZIP](https://github.com/gnomecatstudios/laserforge-native/releases/download/v3.0.27/LaserForge-Portable-windows-x64-v3.0.27.zip) |
+| Linux x64 | [Portable ZIP](https://github.com/gnomecatstudios/laserforge-native/releases/download/v3.0.27/LaserForge-Portable-linux-x64-v3.0.27.zip) |
+| Raspberry Pi OS 64-bit (ARM64) | [Portable ZIP](https://github.com/gnomecatstudios/laserforge-native/releases/download/v3.0.27/LaserForge-Portable-RPi-ARM64-v3.0.27.zip) |
+| Raspberry Pi OS 32-bit (ARMv6+) | [Portable ZIP](https://github.com/gnomecatstudios/laserforge-native/releases/download/v3.0.27/LaserForge-Portable-RPi-ARM32-v3.0.27.zip) |
 
-[SHA-256 checksums](https://github.com/gnomecatstudios/laserforge-native/releases/download/v3.0.26/SHA256SUMS.txt)
+[SHA-256 checksums](https://github.com/gnomecatstudios/laserforge-native/releases/download/v3.0.27/SHA256SUMS.txt)
 
 For Raspberry Pi setup and architecture selection, see [Raspberry Pi](raspberry-pi.md).
 
