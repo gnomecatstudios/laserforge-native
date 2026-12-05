@@ -113,6 +113,7 @@
       <button type="button" class="btn small" onclick={() => playJobSound('stopped')}>Stopped</button>
       <button type="button" class="btn small" onclick={() => playJobSound('failed')}>Failed</button>
     </div>
+    <p class="muted">Sounds play at full volume, so your computer's volume sets how loud they are.</p>
 
     <h3>G-code debugging</h3>
     <Toggle

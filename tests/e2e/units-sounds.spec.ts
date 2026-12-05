@@ -59,6 +59,7 @@ test('job sounds can be turned off in Preferences', async ({ page }) => {
   const toggle = page.getByTestId('job-sounds');
   await expect(toggle).toHaveAttribute('aria-checked', 'true');
   await expect(page.getByRole('group', { name: 'Try the job sounds' })).toBeVisible();
+  await expect(page.getByText("your computer's volume sets how loud they are")).toBeVisible();
   await toggle.click();
   await expect(toggle).toHaveAttribute('aria-checked', 'false');
   await page.keyboard.press('Escape');

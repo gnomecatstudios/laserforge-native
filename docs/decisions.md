@@ -628,3 +628,15 @@ is `cam/raster/depth.ts`; it runs on the preview worker.
 - **Nothing else changes.** The result is an ordinary image (a PNG, for its transparency), so the
   canvas, CAM, every machine's export, archives and Bitmap and Depth modes need no new code.
   Other operands are used up, as in every Boolean operation; one undo brings everything back.
+
+## Job sounds at full volume
+
+- **Every note plays at full scale and holds it.** The cues used to peak at gain 0.18 (0.063 for
+  the failure buzz) and start fading the moment they peaked, so they were 22 to 30 dB quieter
+  than the computer could play them and hard to hear over a fan. Now each note fades in over
+  10 ms, holds full level and fades out over its last 40 ms, so it never clicks.
+- **The computer's volume is the only volume control.** Web Audio plays through the system mixer,
+  so turning the computer up or down changes the cues. There is no slider in the app, and
+  Preferences says so under the sound buttons.
+- **Notes in a cue never overlap**, so full-scale notes never add up past full scale and clip.
+  Each note now ends where the next begins; the onsets, and so the rhythms, are unchanged.
