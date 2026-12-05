@@ -6,7 +6,9 @@
   import Combine from '@lucide/svelte/icons/combine';
   import { uniteSelection, booleanSelectionIssue } from '../unite';
   import { ui } from '../state/ui.svelte';
-  import { simplifyPath, flattenPaths, polylinesBounds } from 'libopenlaser/geometry';
+  import { apply, simplifyPath, flattenPaths, polylinesBounds } from 'libopenlaser/geometry';
+  import { anchorPoint } from '../canvas/node-edit';
+  import { nodeSelection } from '../state/nodes.svelte';
   import type { VectorObject } from 'libopenlaser/project';
 
   let tolerance = $state(0.1);
@@ -15,27 +17,63 @@
       (o): o is VectorObject => editor.selection.has(o.id) && o.kind === 'vector' && o.visible && !o.locked,
     ) ?? [],
   );
+  /** In the Nodes tool with nodes picked, Simplify works on the picked nodes and nothing else. */
+  const picks = $derived(nodeSelection.targets());
+  const pickedOnly = $derived(picks.length > 0);
+  const pickedResult = $derived(pickedOnly ? nodeSelection.simplified(tolerance) : []);
 
   const simplified = $derived(
     vectors.map((o) => ({ ...o, paths: o.paths.map((p) => simplifyPath(p, tolerance, o.transform)) })),
   );
   const before = $derived(
-    vectors.reduce((n, o) => n + o.paths.reduce((m, p) => m + p.segments.length + 1, 0), 0),
+    pickedOnly
+      ? picks.reduce((n, t) => n + t.nodes.length, 0)
+      : vectors.reduce((n, o) => n + o.paths.reduce((m, p) => m + p.segments.length + 1, 0), 0),
   );
   const after = $derived(
-    simplified.reduce((n, o) => n + o.paths.reduce((m, p) => m + p.segments.length + 1, 0), 0),
+    pickedOnly
+      ? before - pickedResult.reduce((n, r) => n + r.removed, 0)
+      : simplified.reduce((n, o) => n + o.paths.reduce((m, p) => m + p.segments.length + 1, 0), 0),
   );
-  const previewOriginal = $derived(vectors.flatMap((o) => flattenPaths(o.paths, o.transform)));
-  const previewResult = $derived(simplified.flatMap((o) => flattenPaths(o.paths, o.transform)));
-  const previewBounds = $derived(polylinesBounds(previewOriginal));
+  const previewOriginal = $derived(
+    pickedOnly
+      ? pickedResult.flatMap((r) => flattenPaths(r.object.paths, r.object.transform))
+      : vectors.flatMap((o) => flattenPaths(o.paths, o.transform)),
+  );
+  const previewResult = $derived(
+    pickedOnly
+      ? pickedResult.flatMap((r) => flattenPaths(r.paths, r.object.transform))
+      : simplified.flatMap((o) => flattenPaths(o.paths, o.transform)),
+  );
+  /** Picked nodes frame the preview on their stretch: on a large outline it would be a speck. */
+  const pickedPoints = $derived(
+    picks.flatMap(({ object, nodes }) =>
+      nodes.flatMap((node) => {
+        const point = anchorPoint(object.paths, node);
+        return point ? [apply(object.transform, point)] : [];
+      }),
+    ),
+  );
+  const previewBounds = $derived(
+    pickedOnly
+      ? polylinesBounds([{ points: pickedPoints, closed: false }])
+      : polylinesBounds(previewOriginal),
+  );
   const previewBox = $derived.by(() => {
     const b = previewBounds;
     if (!b) return '0 0 1 1';
-    const pad = Math.max(b.maxX - b.minX, b.maxY - b.minY, 1) * 0.05;
-    return `${b.minX - pad} ${b.minY - pad} ${b.maxX - b.minX + 2 * pad} ${b.maxY - b.minY + 2 * pad}`;
+    const size = Math.max(b.maxX - b.minX, b.maxY - b.minY);
+    const pad = pickedOnly ? Math.max(size * 0.15, tolerance * 4, 1) : Math.max(size, 1) * 0.05;
+    // The bed is Y-up and SVG is Y-down: the preview flips its drawing (below), so frame it flipped.
+    return `${b.minX - pad} ${-b.maxY - pad} ${b.maxX - b.minX + 2 * pad} ${b.maxY - b.minY + 2 * pad}`;
   });
   function applySimplification() {
     if (after >= before || !Number.isFinite(tolerance) || tolerance <= 0) return;
+    if (pickedOnly) {
+      nodeSelection.simplify(tolerance);
+      ui.simplifyOpen = false;
+      return;
+    }
     const replacements = new Map(
       simplified
         .filter((o, i) => o.paths.some((p, j) => p !== vectors[i].paths[j]))
@@ -193,10 +231,10 @@
     </Popover.Trigger>
     <Popover.Portal>
       <Popover.Content class="ol-menu simplify-menu" side="bottom" align="start" sideOffset={8}>
-        <strong>Simplify path</strong>
+        <strong>{pickedOnly ? 'Simplify picked nodes' : 'Simplify path'}</strong>
         <label for="simplify-tolerance">Tolerance (mm): {tolerance.toFixed(2)}</label>
         <input id="simplify-tolerance" type="range" min="0.01" max="1" step="0.01" bind:value={tolerance} />
-        <span data-testid="simplify-count">Nodes: {before} → {after}</span>
+        <span data-testid="simplify-count">{pickedOnly ? 'Picked nodes' : 'Nodes'}: {before} → {after}</span>
         <svg
           viewBox={previewBox}
           width="232"
@@ -204,35 +242,44 @@
           role="img"
           aria-label="Path simplification preview"
         >
-          {#each previewOriginal as line, i (i)}
-            <polyline
-              points={[...line.points, ...(line.closed ? line.points.slice(0, 1) : [])]
-                .map((p) => `${p.x},${p.y}`)
-                .join(' ')}
-              fill="none"
-              stroke="currentColor"
-              opacity="0.3"
-              stroke-width="3"
-              vector-effect="non-scaling-stroke"
-            />
-          {/each}
-          {#each previewResult as line, i (i)}
-            <polyline
-              points={[...line.points, ...(line.closed ? line.points.slice(0, 1) : [])]
-                .map((p) => `${p.x},${p.y}`)
-                .join(' ')}
-              fill="none"
-              stroke="currentColor"
-              stroke-width="1"
-              vector-effect="non-scaling-stroke"
-            />
-          {/each}
+          <g transform="scale(1 -1)">
+            {#each previewOriginal as line, i (i)}
+              <polyline
+                points={[...line.points, ...(line.closed ? line.points.slice(0, 1) : [])]
+                  .map((p) => `${p.x},${p.y}`)
+                  .join(' ')}
+                fill="none"
+                stroke="currentColor"
+                opacity="0.3"
+                stroke-width="3"
+                vector-effect="non-scaling-stroke"
+              />
+            {/each}
+            {#each previewResult as line, i (i)}
+              <polyline
+                points={[...line.points, ...(line.closed ? line.points.slice(0, 1) : [])]
+                  .map((p) => `${p.x},${p.y}`)
+                  .join(' ')}
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1"
+                vector-effect="non-scaling-stroke"
+              />
+            {/each}
+          </g>
         </svg>
         <span>Original in gray; simplified in foreground. Preview only until Apply.</span>
-        <span
-          >Open and closed paths. Sharp polyline corners are kept; compatible Bézier segments merge within the
-          tolerance.</span
-        >
+        {#if pickedOnly}
+          <span
+            >Only picked nodes can go; every other node, and the ends of open paths, stay where they are.
+            Sharp corners are kept.</span
+          >
+        {:else}
+          <span
+            >Open and closed paths. Sharp polyline corners are kept; compatible Bézier segments merge within
+            the tolerance. In the Nodes tool, pick nodes to simplify just those.</span
+          >
+        {/if}
         <button type="button" class="btn" onclick={() => (ui.simplifyOpen = false)}>Cancel</button>
         <button type="button" class="btn start" disabled={after >= before} onclick={applySimplification}
           >Apply simplification</button

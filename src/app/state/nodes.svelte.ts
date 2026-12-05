@@ -1,8 +1,23 @@
 /** The nodes picked in the node editor, so Delete removes them rather than the whole object. */
-import { removeObjects, updateObject, type Project, type VectorObject } from 'libopenlaser/project';
+import {
+  removeObjects,
+  updateObject,
+  type PathData,
+  type Project,
+  type VectorObject,
+} from 'libopenlaser/project';
 import { toast } from '$lib/ui/toasts.svelte';
 import { editor } from './editor.svelte';
-import { anchorPoint, anchorsAt, deleteNodes, joinNodes, pathNodes, type NodeRef } from '../canvas/node-edit';
+import {
+  anchorCount,
+  anchorPoint,
+  anchorsAt,
+  deleteNodes,
+  joinNodes,
+  pathNodes,
+  simplifyNodes,
+  type NodeRef,
+} from '../canvas/node-edit';
 
 export interface PickedNode {
   objectId: string;
@@ -132,6 +147,49 @@ class NodeSelection {
     editor.sealHistory();
     this.picked = anchorsAt(paths, spots).map((node) => ({ objectId: object.id, node }));
     return null;
+  }
+
+  /**
+   * The picked nodes simplified within `tolerance` mm (see `simplifyNodes`), without changing
+   * anything: each object with picked nodes, its paths after, and how many of its anchors go.
+   */
+  simplified(
+    tolerance: number,
+  ): { object: VectorObject; nodes: NodeRef[]; paths: PathData[]; removed: number }[] {
+    return this.targets().map(({ object, nodes }) => {
+      const paths = simplifyNodes(object.paths, nodes, tolerance, object.transform);
+      const anchors = (list: PathData[]) => list.reduce((sum, p) => sum + anchorCount(p), 0);
+      return { object, nodes, paths, removed: anchors(object.paths) - anchors(paths) };
+    });
+  }
+
+  /**
+   * Simplify the picked nodes within `tolerance` mm in one undo step, leaving every other node
+   * where it is. The picked nodes that stay are still picked, so the next try picks up from there.
+   * Returns how many nodes went.
+   */
+  simplify(tolerance: number): number {
+    const results = this.simplified(tolerance).filter((r) => r.paths !== r.object.paths);
+    if (!results.length) return 0;
+    editor.sealHistory();
+    editor.commit((p) => {
+      let next = p;
+      for (const { object, paths } of results)
+        next = updateObject(next, object.id, { paths, shape: undefined });
+      return next;
+    });
+    editor.sealHistory();
+    const changed = new Set(results.map((r) => r.object.id));
+    this.picked = [
+      ...this.picked.filter((p) => !changed.has(p.objectId)),
+      ...results.flatMap(({ object, nodes, paths }) =>
+        anchorsAt(
+          paths,
+          nodes.map((node) => anchorPoint(object.paths, node)!),
+        ).map((node) => ({ objectId: object.id, node })),
+      ),
+    ];
+    return results.reduce((sum, r) => sum + r.removed, 0);
   }
 }
 

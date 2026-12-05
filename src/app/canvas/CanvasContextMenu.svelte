@@ -79,6 +79,8 @@
   function later(run: () => void) {
     requestAnimationFrame(() => requestAnimationFrame(run));
   }
+  /** Nodes tool with nodes picked: Simplify works on those nodes alone. */
+  const simplifyPicked = $derived(open && nodeTool && nodeSelection.targets().length > 0);
   function simplify() {
     later(() => (ui.simplifyOpen = true));
   }
@@ -246,10 +248,13 @@
       <ContextMenu.Item
         class="ol-menu-item"
         disabled={!simplifiable}
+        title={simplifyPicked
+          ? 'Simplify the picked nodes; the rest of each path stays as it is.'
+          : undefined}
         onSelect={simplify}
         data-testid="menu-simplify"
       >
-        <Spline size={15} /><span>Simplify Path…</span>
+        <Spline size={15} /><span>{simplifyPicked ? 'Simplify Nodes…' : 'Simplify Path…'}</span>
       </ContextMenu.Item>
       <ContextMenu.Item
         class="ol-menu-item"
