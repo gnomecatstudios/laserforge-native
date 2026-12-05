@@ -53,11 +53,13 @@ function operandRegion(object: SceneObject): Vec2[][] {
     )
   )
     throw new Error(`${object.name} contains invalid coordinates.`);
-  const rings = flattenPaths(object.paths, object.transform).map((p) => p.points);
-  if (rings.some((r) => r.length < 3 || r.some((p) => Math.abs(p.x) > 1e12 || Math.abs(p.y) > 1e12)))
-    throw new Error(`${object.name} contains degenerate or out-of-range geometry.`);
-  if (rings.some((ring) => !union([ring], 'evenodd').length))
-    throw new Error(`${object.name} contains a path with no enclosed area.`);
+  const all = flattenPaths(object.paths, object.transform).map((p) => p.points);
+  if (all.some((r) => r.some((p) => Math.abs(p.x) > 1e12 || Math.abs(p.y) > 1e12)))
+    throw new Error(`${object.name} contains out-of-range geometry.`);
+  // A path with no area (a line traced there and back, a speck under a micrometre) adds nothing
+  // to a region, so it is left out rather than blocking the whole object. Traces made before
+  // the tracer kept two-pixel strokes open could hold a few among thousands of good paths.
+  const rings = all.filter((ring) => ring.length >= 3 && union([ring], 'evenodd').length > 0);
   const region = union(rings, 'evenodd');
   if (!region.length) throw new Error(`${object.name} has no enclosed area.`);
   return region;

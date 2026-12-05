@@ -152,3 +152,27 @@ test('Apply in Trace and Depth returns to Design without a script error', async 
   await page.waitForTimeout(300);
   expect(errors).toEqual([]);
 });
+
+test('a trace of strokes two pixels wide, cut as outlines, unites with a shape', async ({ page }) => {
+  await newProject(page);
+  await importFile(page, 'thin-strokes.png');
+  await expect(page.getByTestId('image-inspector')).toBeVisible();
+  await page.keyboard.press('Shift+T');
+  const panel = page.getByTestId('trace-panel');
+  await page.getByTestId('trace-preset-lineart').click();
+  await panel.getByRole('button', { name: 'Cut outlines' }).click();
+  await expect(page.getByTestId('trace-status')).toHaveText(SUMMARY, { timeout: 15_000 });
+  await page.getByTestId('trace-apply').click();
+  await expect(page.getByTestId('view-design')).toHaveAttribute('aria-pressed', 'true');
+  await page.getByTestId('tool-rect').click();
+  const box = (await page.getByTestId('bed-canvas').boundingBox())!;
+  await page.mouse.move(box.x + box.width * 0.3, box.y + box.height * 0.3);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width * 0.6, box.y + box.height * 0.6, { steps: 6 });
+  await page.mouse.up();
+  await page.keyboard.press('ControlOrMeta+a');
+  await expect(page.getByTestId('status-bar')).toContainText('2 objects');
+  await expect(page.getByTestId('tool-unite')).toBeEnabled();
+  await page.getByTestId('tool-unite').click();
+  await expect(page.getByTestId('status-bar')).toContainText('1 object');
+});

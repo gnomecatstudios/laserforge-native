@@ -386,3 +386,37 @@ it('leaves an image whole without the worker when the shapes do not cut it', () 
   expect(mask.requests).toEqual([]);
   expect(editor.project!.objects).toEqual([expect.objectContaining({ kind: 'image', assetId: 'p-asset' })]);
 });
+
+/** A square holding one more path that runs out and straight back: a line with no area. */
+function squareWithSliver(id: string, x = 0, y = 0): VectorObject {
+  const object = square(id, x, y);
+  object.paths.push({
+    start: { x: 2, y: 3 },
+    closed: true,
+    segments: [
+      { type: 'L', to: { x: 2, y: 8 } },
+      { type: 'L', to: { x: 2, y: 3 } },
+    ],
+  });
+  return object;
+}
+
+it('leaves out paths with no area instead of refusing the object, as traces can hold', () => {
+  editor.open(project([squareWithSliver('trace'), square('b', 5)]));
+  editor.select(['trace', 'b']);
+  expect(booleanSelectionIssue('union')).toBeNull();
+  // The sliver adds nothing: the result is the two squares alone.
+  expect(area(booleanPaths([squareWithSliver('trace'), square('b', 5)], 'union'))).toBeCloseTo(150);
+  expect(area(booleanPaths([squareWithSliver('trace'), square('b', 5)], 'subtract'))).toBeCloseTo(50);
+  expect(booleanSelection('union')).toBe(true);
+  expect(editor.project!.objects).toHaveLength(1);
+});
+
+it('still refuses an object whose every path has no area, or whose coordinates are out of range', () => {
+  const sliver = squareWithSliver('sliver');
+  sliver.paths.shift();
+  expect(() => booleanPaths([square('a'), sliver], 'union')).toThrow(/no enclosed area/);
+  const far = square('far');
+  far.paths[0].start = { x: 1e13, y: 0 };
+  expect(() => booleanPaths([square('a'), far], 'union')).toThrow(/out-of-range/);
+});

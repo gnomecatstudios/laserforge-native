@@ -5,10 +5,16 @@
       threshold over a few pixels of arc length.
    3. Each run between corners is lightly smoothed and fitted with cubic Béziers (Schneider). Fitted pieces
       that are nearly straight become plain lines. */
-import { fitCurve, type PathNode, type Subpath, type Vec } from './geom';
+import { loopArea } from './contour';
+import { fitCurve, flattenSubpath, type PathNode, type Subpath, type Vec } from './geom';
 
 /** Lattice segments at least this long are edges in their own right; shorter ones are staircase steps. */
 const LONG = 3;
+/**
+ * A fitted loop keeping less than this share of its pixels' area has collapsed (see loopToSubpath).
+ * Specks of a pixel or two smooth down to about 13%, and keep their curves.
+ */
+const MIN_KEPT_AREA = 0.05;
 /** Loops shorter than this (in pixels of outline) never get angle-detected corners. */
 const SMALL_LOOP = 20;
 
@@ -283,8 +289,32 @@ function extremes(pts: Vec[]): { i: number; t: Vec }[] {
   return [...found].map(([i, t]) => ({ i, t })).sort((a, b) => a.i - b.i);
 }
 
-/** Fit one closed lattice loop with curves. */
+const ringArea = (ring: Vec[]) => {
+  let a = 0;
+  for (let i = 0; i < ring.length; i++) {
+    const [x0, y0] = ring[i];
+    const [x1, y1] = ring[(i + 1) % ring.length];
+    a += x0 * y1 - x1 * y0;
+  }
+  return a / 2;
+};
+
+/**
+ * Fit one closed lattice loop with curves. A stroke two pixels wide has its corners on its centre
+ * line, so fitting can fold both sides onto that line: a loop with no area, which would cut there
+ * and back and which Boolean operations cannot use. A loop left with almost none of its pixels'
+ * area keeps its exact pixel outline instead.
+ */
 export function loopToSubpath(loop: Int32Array, opts: CurveOptions): Subpath {
+  const fitted = fitLoop(loop, opts);
+  const pixels = Math.abs(loopArea(loop));
+  if (Math.abs(ringArea(flattenSubpath(fitted))) >= pixels * MIN_KEPT_AREA) return fitted;
+  const nodes: PathNode[] = [];
+  for (let i = 0; i < loop.length; i += 2) nodes.push(sharpNode([loop[i], loop[i + 1]]));
+  return { closed: true, nodes };
+}
+
+function fitLoop(loop: Int32Array, opts: CurveOptions): Subpath {
   const { points, lattice } = outlinePoints(loop);
   const corners = findCorners(points, lattice, opts.cornerAngle);
   // Only near-flat handles: on long gentle arcs a looser test would turn curves into polygons.

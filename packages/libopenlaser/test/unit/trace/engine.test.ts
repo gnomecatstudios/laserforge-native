@@ -274,3 +274,49 @@ describe('traceImage', () => {
       expect(traceImage(scene(), p.options).layers.length, p.id).toBeGreaterThan(0);
   });
 });
+
+describe('strokes two pixels wide', () => {
+  const shoelace = (ring: [number, number][]) =>
+    ring.reduce((sum, [x0, y0], i) => {
+      const [x1, y1] = ring[(i + 1) % ring.length];
+      return sum + x0 * y1 - x1 * y0;
+    }, 0) / 2;
+
+  it('keep their width instead of folding onto their centre line', () => {
+    // Vertical and horizontal strokes two pixels wide, from short to long.
+    for (const len of [6, 10, 20, 40])
+      for (const vertical of [true, false]) {
+        const [w, h] = vertical ? [10, len + 8] : [len + 8, 10];
+        const mask = maskOf(w, h, (x, y) =>
+          vertical ? x >= 4 && x < 6 && y >= 4 && y < 4 + len : y >= 4 && y < 6 && x >= 4 && x < 4 + len,
+        );
+        const [loop] = traceLoops(mask, w, h);
+        const sp = loopToSubpath(loop, curveOptions({ smoothness: 40, corners: 55 }));
+        expect(sp.closed).toBe(true);
+        expect(Math.abs(shoelace(flattenSubpath(sp)))).toBeGreaterThan(1);
+      }
+  });
+
+  it('trace with area under every preset, whatever their direction', () => {
+    const [w, h] = [120, 120];
+    const data = new Uint8ClampedArray(w * h * 4).fill(255);
+    const ink = (x: number, y: number) => data.fill(0, (y * w + x) * 4, (y * w + x) * 4 + 3);
+    for (let t = 0; t < 30; t++) {
+      for (const d of [0, 1]) {
+        ink(10 + d, 10 + t); // vertical
+        ink(30 + t, 10 + d); // horizontal
+        ink(40 + t + d, 40 + t); // diagonal
+        ink(100 - t - d, 70 + t); // the other diagonal
+      }
+    }
+    for (const preset of TRACE_PRESETS) {
+      const result = traceImage({ width: w, height: h, data }, { ...preset.options, ignoreBackground: true });
+      const subpaths = result.layers.flatMap((l) => l.subpaths);
+      expect(subpaths.length, preset.id).toBeGreaterThan(0);
+      for (const sp of subpaths) {
+        expect(sp.closed, preset.id).toBe(true);
+        expect(Math.abs(shoelace(flattenSubpath(sp))), preset.id).toBeGreaterThan(1e-6);
+      }
+    }
+  });
+});
