@@ -1,5 +1,15 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { JOB_SOUNDS, playJobSound, resetJobSoundsForTest } from '$app/lib/job-sounds';
+import {
+  JOB_SOUND_FADE_IN,
+  JOB_SOUND_FADE_OUT,
+  JOB_SOUND_LEVEL,
+  JOB_SOUNDS,
+  playJobSound,
+  resetJobSoundsForTest,
+} from '$app/lib/job-sounds';
+
+/** One gain automation step: [value, time]. */
+type Step = [number, number];
 
 /** A stand-in AudioContext that records the oscillators a cue starts. */
 class FakeAudioContext {
@@ -8,6 +18,8 @@ class FakeAudioContext {
   currentTime = 0;
   destination = {};
   oscillators: Array<{ type: string; freq: number; started: number; stopped: number }> = [];
+  /** Each note's gain automation, in the order the notes were made. */
+  envelopes: Step[][] = [];
   resume = vi.fn(async () => {
     this.state = 'running';
   });
@@ -34,8 +46,15 @@ class FakeAudioContext {
   }
 
   createGain() {
+    const steps: Step[] = [];
+    this.envelopes.push(steps);
+    const record = (v: number, t: number) => void steps.push([v, t]);
     return {
-      gain: { setValueAtTime: () => undefined, exponentialRampToValueAtTime: () => undefined },
+      gain: {
+        setValueAtTime: record,
+        linearRampToValueAtTime: record,
+        exponentialRampToValueAtTime: record,
+      },
       connect: () => undefined,
     };
   }
@@ -71,6 +90,34 @@ describe('job sounds', () => {
     const [c, d] = JOB_SOUNDS.stopped;
     expect(d.freq).toBeLessThan(c.freq);
     expect(JOB_SOUNDS.failed.every((n) => n.wave === 'square')).toBe(true);
+  });
+
+  it('plays every note at full scale and holds it, so only the system volume sets loudness', () => {
+    vi.stubGlobal('AudioContext', FakeAudioContext);
+    for (const sound of ['start', 'complete', 'stopped', 'failed'] as const) playJobSound(sound);
+    const ctx = FakeAudioContext.last!;
+    expect(JOB_SOUND_LEVEL).toBe(1);
+    ctx.envelopes.forEach((steps, i) => {
+      const { started } = ctx.oscillators[i];
+      const full = steps.filter(([v]) => v === JOB_SOUND_LEVEL).map(([, t]) => t);
+      const end = steps[steps.length - 1][1];
+      // Silent at both ends, so nothing clicks.
+      expect(steps[0]).toEqual([0, started]);
+      expect(steps[steps.length - 1][0]).toBe(0);
+      // Full level from the end of the fade-in to the start of the fade-out, square waves too.
+      expect(Math.max(...steps.map(([v]) => v))).toBe(JOB_SOUND_LEVEL);
+      expect(Math.min(...full)).toBeCloseTo(started + JOB_SOUND_FADE_IN, 9);
+      expect(Math.max(...full)).toBeCloseTo(end - JOB_SOUND_FADE_OUT, 9);
+    });
+  });
+
+  it('never overlaps notes in a cue, so full-scale notes cannot add up and clip', () => {
+    for (const notes of Object.values(JOB_SOUNDS)) {
+      for (const note of notes) expect(note.length).toBeGreaterThan(JOB_SOUND_FADE_IN + JOB_SOUND_FADE_OUT);
+      for (let i = 1; i < notes.length; i++) {
+        expect(notes[i].at).toBeGreaterThanOrEqual(notes[i - 1].at + notes[i - 1].length - 1e-9);
+      }
+    }
   });
 
   it('never throws when the audio graph fails', () => {

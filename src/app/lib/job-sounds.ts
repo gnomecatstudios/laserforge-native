@@ -2,6 +2,10 @@
  * Short chimes for the job lifecycle, synthesised with Web Audio so they need no sound files and
  * work offline. Start rises, a finished job plays a bright three-note arpeggio, a stop falls, and
  * a failure is a low double buzz, so each can be told apart from across the room.
+ *
+ * Every note plays at full scale and holds it, so cues are as loud as the computer's volume
+ * allows and that volume alone sets how loud they are. Notes in a cue never overlap, so they
+ * never add up past full scale and clip.
  */
 
 export type JobSound = 'start' | 'complete' | 'stopped' | 'failed';
@@ -11,7 +15,7 @@ interface Note {
   freq: number;
   /** Seconds after the cue starts. */
   at: number;
-  /** Seconds. */
+  /** Seconds, fades included. A note ends at or before the next one starts. */
   length: number;
   wave?: OscillatorType;
 }
@@ -19,19 +23,19 @@ interface Note {
 export const JOB_SOUNDS: Record<JobSound, Note[]> = {
   // A4 → E5: a rising fifth, "here we go".
   start: [
-    { freq: 440, at: 0, length: 0.14 },
+    { freq: 440, at: 0, length: 0.13 },
     { freq: 659.25, at: 0.13, length: 0.22 },
   ],
   // C5 E5 G5 C6: a bright major arpeggio, "done".
   complete: [
-    { freq: 523.25, at: 0, length: 0.14 },
-    { freq: 659.25, at: 0.12, length: 0.14 },
-    { freq: 783.99, at: 0.24, length: 0.14 },
+    { freq: 523.25, at: 0, length: 0.12 },
+    { freq: 659.25, at: 0.12, length: 0.12 },
+    { freq: 783.99, at: 0.24, length: 0.12 },
     { freq: 1046.5, at: 0.36, length: 0.32 },
   ],
   // E5 → A4: the start cue reversed, "stopped".
   stopped: [
-    { freq: 659.25, at: 0, length: 0.14 },
+    { freq: 659.25, at: 0, length: 0.13 },
     { freq: 440, at: 0.13, length: 0.26 },
   ],
   // Two low buzzes, "something went wrong".
@@ -41,10 +45,11 @@ export const JOB_SOUNDS: Record<JobSound, Note[]> = {
   ],
 };
 
-/** Peak loudness, 0–1. Quiet enough not to startle, loud enough to hear over a fan. */
-const VOLUME = 0.18;
-/** Square waves sound much louder than sines at the same gain. */
-const SQUARE_SCALE = 0.35;
+/** Full scale: the loudest level the app can hand the system, for every note and wave. */
+export const JOB_SOUND_LEVEL = 1;
+/** Seconds to fade each note in and out, so it starts and stops without a click. */
+export const JOB_SOUND_FADE_IN = 0.01;
+export const JOB_SOUND_FADE_OUT = 0.04;
 
 type AudioContextConstructor = new () => AudioContext;
 
@@ -82,13 +87,13 @@ export function playJobSound(sound: JobSound): void {
       const gain = ctx.createGain();
       osc.type = note.wave ?? 'sine';
       osc.frequency.setValueAtTime(note.freq, start + note.at);
-      const peak = VOLUME * (osc.type === 'square' ? SQUARE_SCALE : 1);
       const t0 = start + note.at;
       const t1 = t0 + note.length;
-      // Quick attack and an exponential tail, so notes don't click.
-      gain.gain.setValueAtTime(0.0001, t0);
-      gain.gain.exponentialRampToValueAtTime(peak, t0 + 0.012);
-      gain.gain.exponentialRampToValueAtTime(0.0001, t1);
+      // Fade in, hold full level, fade out: loud for the whole note, with no click at either end.
+      gain.gain.setValueAtTime(0, t0);
+      gain.gain.linearRampToValueAtTime(JOB_SOUND_LEVEL, t0 + JOB_SOUND_FADE_IN);
+      gain.gain.setValueAtTime(JOB_SOUND_LEVEL, t1 - JOB_SOUND_FADE_OUT);
+      gain.gain.linearRampToValueAtTime(0, t1);
       osc.connect(gain);
       gain.connect(ctx.destination);
       osc.start(t0);
