@@ -1,4 +1,4 @@
-import type { PathData, Vec2 } from 'libopenlaser/geometry';
+import { applyLinear, invert, type Mat2D, type PathData, type Vec2 } from 'libopenlaser/geometry';
 
 export interface NodeRef {
   path: number;
@@ -50,6 +50,48 @@ export function moveNode(paths: PathData[], node: NodeRef, to: Vec2): PathData[]
     if (next?.type === 'C') next.c1 = shift(next.c1);
     return p;
   });
+}
+
+/** Where an anchor sits in its object's own space, or null when there is no such anchor. */
+export function anchorPoint(paths: PathData[], node: NodeRef): Vec2 | null {
+  const path = paths[node.path];
+  if (!path || node.control) return null;
+  return node.index === -1 ? path.start : (path.segments[node.index]?.to ?? null);
+}
+
+/**
+ * Move several anchors of one object by the same `delta`, each with its own curve handles, as a
+ * group. Every handle belongs to one anchor, so none moves twice. Handles and unknown nodes are
+ * ignored; returns `paths` itself when nothing moves.
+ */
+export function moveNodes(paths: PathData[], nodes: NodeRef[], delta: Vec2): PathData[] {
+  let next = paths;
+  for (const node of nodes) {
+    // Read each anchor from the paths so far: no earlier move in the group touches it.
+    const from = anchorPoint(next, node);
+    if (!from) continue;
+    next = moveNode(next, node, { x: from.x + delta.x, y: from.y + delta.y });
+  }
+  return next;
+}
+
+/**
+ * Moves picked anchors on several objects by one bed-space `delta` (millimetres), so they keep
+ * their places relative to each other on screen even when the objects are rotated or scaled.
+ * Returns the new paths of each object that changed.
+ */
+export function moveGroup(
+  targets: { paths: PathData[]; transform: Mat2D; nodes: NodeRef[]; id: string }[],
+  delta: Vec2,
+): Map<string, PathData[]> {
+  const moved = new Map<string, PathData[]>();
+  for (const target of targets) {
+    const inverse = invert(target.transform);
+    if (!inverse) continue;
+    const paths = moveNodes(target.paths, target.nodes, applyLinear(inverse, delta));
+    if (paths !== target.paths) moved.set(target.id, paths);
+  }
+  return moved;
 }
 
 /** Split a line or cubic exactly; index === segments.length addresses implicit closure. */

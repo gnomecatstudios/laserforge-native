@@ -5,12 +5,25 @@
   import { editor } from '../state/editor.svelte';
   import { canvas } from '../state/canvas.svelte';
   import { bedToScreen, screenToBed, type BedFrame } from './viewport';
-  import { insertNode, moveNode, pathNodes, type NodeRef } from './node-edit';
+  import { anchorPoint, insertNode, moveGroup, moveNode, pathNodes, type NodeRef } from './node-edit';
   import { editableVectors, nodeSelection } from '../state/nodes.svelte';
   let { bed }: { bed: BedFrame } = $props();
   let host: HTMLDivElement;
   const objects = $derived(editableVectors(editor.project));
-  let drag: { object: VectorObject; node: NodeRef; pointer: number } | null = null;
+  /** Screen pixels the pointer must travel before a press on a node becomes a drag. */
+  const DRAG_THRESHOLD = 3;
+  let drag: {
+    object: VectorObject;
+    node: NodeRef;
+    pointer: number;
+    /** Where the press began, in screen pixels, for the drag threshold. */
+    from: { x: number; y: number };
+    moved: boolean;
+    /** Picked anchors that move with the dragged one, as they were when the drag began. */
+    group: { object: VectorObject; nodes: NodeRef[] }[];
+    /** Shift+press on a picked node: a click without a drag unpicks it. */
+    unpickOnClick: boolean;
+  } | null = null;
   // Forget picked nodes when leaving the node tool, so Delete never hits nodes picked earlier.
   $effect(() => {
     if (editor.tool !== 'node' || editor.view !== 'design') nodeSelection.clear();
@@ -20,14 +33,40 @@
   }
   function move(event: PointerEvent) {
     if (!drag || drag.pointer !== event.pointerId) return;
+    if (!drag.moved) {
+      const travel = Math.hypot(event.clientX - drag.from.x, event.clientY - drag.from.y);
+      if (travel < DRAG_THRESHOLD) return;
+      drag.moved = true;
+    }
     const inverse = invert(drag.object.transform);
     if (!inverse) return;
     const r = host.getBoundingClientRect();
-    const point = apply(
-      inverse,
-      screenToBed(canvas.view, bed, { x: event.clientX - r.left, y: event.clientY - r.top }),
-    );
-    const { object, node } = drag;
+    const pointer = screenToBed(canvas.view, bed, { x: event.clientX - r.left, y: event.clientY - r.top });
+    const { object, node, group } = drag;
+    const anchor = anchorPoint(object.paths, node);
+    if (group.length && anchor) {
+      // The dragged anchor lands under the pointer; the rest of the group moves the same distance.
+      const from = apply(object.transform, anchor);
+      const moved = moveGroup(
+        group.map((g) => ({
+          id: g.object.id,
+          paths: g.object.paths,
+          transform: g.object.transform,
+          nodes: g.nodes,
+        })),
+        { x: pointer.x - from.x, y: pointer.y - from.y },
+      );
+      editor.commit(
+        (p) => {
+          let next = p;
+          for (const [id, paths] of moved) next = updateObject(next, id, { paths, shape: undefined });
+          return next;
+        },
+        { coalesce: 'node-drag' },
+      );
+      return;
+    }
+    const point = apply(inverse, pointer);
     editor.commit(
       (p) => updateObject(p, object.id, { paths: moveNode(object.paths, node, point), shape: undefined }),
       { coalesce: 'node-drag' },
@@ -84,7 +123,10 @@
     return `M${a.x},${a.y} C${c.x},${c.y} ${d.x},${d.y} ${b.x},${b.y}`;
   }
   function end() {
+    if (!drag) return;
+    const { object, node, moved, unpickOnClick } = drag;
     drag = null;
+    if (!moved && unpickOnClick) nodeSelection.pick(object.id, node, 'toggle');
     editor.sealHistory();
   }
 </script>
@@ -140,18 +182,25 @@
             nodeSelection.remove(object, node);
             return;
           }
-          if (!node.control) {
-            if (event.shiftKey) {
-              // Shift+click adds or removes one node from the picks; it never starts a drag.
-              nodeSelection.pick(object.id, node, 'toggle');
-              return;
-            }
-            // Dragging one of several picked nodes keeps the others picked.
-            if (!nodeSelection.is(object.id, node)) nodeSelection.pick(object.id, node);
-          }
+          // Shift+click adds a node to the picks or takes it out; Shift+drag moves the picks.
+          const wasPicked = !node.control && nodeSelection.is(object.id, node);
+          if (!node.control && !wasPicked)
+            nodeSelection.pick(object.id, node, event.shiftKey ? 'add' : 'replace');
+          // Dragging any picked node moves every picked node with it, on every object being edited.
+          const group = node.control
+            ? []
+            : nodeSelection.targets().map((t) => ({ object: t.object, nodes: t.nodes }));
           event.currentTarget.setPointerCapture(event.pointerId);
           editor.sealHistory();
-          drag = { object, node, pointer: event.pointerId };
+          drag = {
+            object,
+            node,
+            pointer: event.pointerId,
+            from: { x: event.clientX, y: event.clientY },
+            moved: false,
+            group,
+            unpickOnClick: event.shiftKey && wasPicked,
+          };
         }}
         onpointermove={move}
         onpointerup={end}
@@ -163,7 +212,8 @@
   {#if editor.tool === 'node' && editor.view === 'design'}
     <p>
       Click a path to add a node; drag nodes or curve handles to edit. Drag a box or Shift+click to pick
-      several nodes, then press Delete (or Alt+click a node) to remove them.
+      several nodes, then drag any of them to move them together, or press Delete (or Alt+click a node) to
+      remove them.
     </p>
   {/if}
 </div>

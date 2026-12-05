@@ -224,3 +224,127 @@ test('box-picking every node of a shape and pressing Delete removes the shape', 
   await page.keyboard.press('ControlOrMeta+z');
   await expect(page.getByTestId('status-bar')).toContainText('1 object');
 });
+
+/** The centre of every path node on screen, in document order. */
+async function nodeCentres(page: Page) {
+  return Promise.all(
+    (await page.getByTestId('path-node').all()).map(async (node) => {
+      const b = (await node.boundingBox())!;
+      return { x: b.x + b.width / 2, y: b.y + b.height / 2 };
+    }),
+  );
+}
+
+async function dragFrom(page: Page, from: { x: number; y: number }, dx: number, dy: number, shift = false) {
+  if (shift) await page.keyboard.down('Shift');
+  await page.mouse.move(from.x, from.y);
+  await page.mouse.down();
+  await page.mouse.move(from.x + dx, from.y + dy, { steps: 6 });
+  await page.mouse.up();
+  if (shift) await page.keyboard.up('Shift');
+}
+
+/** Each node moved by (dx, dy) if its index is in `moved`, else stayed put, to within a pixel. */
+function expectMoved(
+  before: { x: number; y: number }[],
+  after: { x: number; y: number }[],
+  moved: number[],
+  dx: number,
+  dy: number,
+) {
+  expect(after).toHaveLength(before.length);
+  before.forEach((b, i) => {
+    const [ex, ey] = moved.includes(i) ? [b.x + dx, b.y + dy] : [b.x, b.y];
+    expect(Math.abs(after[i].x - ex), `node ${i} x`).toBeLessThan(1);
+    expect(Math.abs(after[i].y - ey), `node ${i} y`).toBeLessThan(1);
+  });
+}
+
+test('dragging one of several Shift+clicked nodes moves them together, in one undo step', async ({
+  page,
+}) => {
+  await sevenNodes(page);
+  const nodes = page.getByTestId('path-node');
+  await nodes.nth(1).click();
+  await nodes.nth(2).click({ modifiers: ['Shift'] });
+  await nodes.nth(3).click({ modifiers: ['Shift'] });
+  await expect(picked(page)).toHaveCount(3);
+  const before = await nodeCentres(page);
+  await dragFrom(page, before[2], 40, -30);
+  await expect.poll(async () => (await nodeCentres(page))[2].x).toBeGreaterThan(before[2].x + 30);
+  expectMoved(before, await nodeCentres(page), [1, 2, 3], 40, -30);
+  // The picks survive the move, ready for another.
+  await expect(picked(page)).toHaveCount(3);
+  await page.keyboard.press('ControlOrMeta+z');
+  await expect.poll(async () => (await nodeCentres(page))[2].x).toBeLessThan(before[2].x + 1);
+  expectMoved(before, await nodeCentres(page), [], 0, 0);
+});
+
+test('Shift+drag moves the picked nodes; Shift+click without a drag still picks and unpicks', async ({
+  page,
+}) => {
+  await sevenNodes(page);
+  const nodes = page.getByTestId('path-node');
+  await nodes.nth(4).click();
+  const before = await nodeCentres(page);
+  // Shift+drag on a node not yet picked adds it and moves both.
+  await dragFrom(page, before[5], -25, 35, true);
+  await expect(picked(page)).toHaveCount(2);
+  await expect.poll(async () => (await nodeCentres(page))[5].y).toBeGreaterThan(before[5].y + 25);
+  expectMoved(before, await nodeCentres(page), [4, 5], -25, 35);
+  // Shift+drag on a node already picked moves the group again and keeps it picked.
+  const middle = await nodeCentres(page);
+  await dragFrom(page, middle[4], 20, 0, true);
+  await expect.poll(async () => (await nodeCentres(page))[4].x).toBeGreaterThan(middle[4].x + 10);
+  expectMoved(middle, await nodeCentres(page), [4, 5], 20, 0);
+  await expect(picked(page)).toHaveCount(2);
+  // A plain Shift+click on a picked node takes it out of the picks without moving anything.
+  const settled = await nodeCentres(page);
+  await nodes.nth(4).click({ modifiers: ['Shift'] });
+  await expect(picked(page)).toHaveCount(1);
+  expectMoved(settled, await nodeCentres(page), [], 0, 0);
+});
+
+test('box-picked nodes on two shapes move together', async ({ page }) => {
+  await newProject(page);
+  await page.getByTestId('tool-rect').click();
+  await dragOnCanvas(page, [0.3, 0.3], [0.45, 0.45]);
+  await page.getByTestId('tool-rect').click();
+  await dragOnCanvas(page, [0.5, 0.3], [0.65, 0.45]);
+  await page.keyboard.press('ControlOrMeta+a');
+  await page.keyboard.press('n');
+  await expect(page.getByTestId('path-node')).toHaveCount(8);
+  const before = await nodeCentres(page);
+  // A box around the right-hand nodes of the left rectangle and the left-hand nodes of the right one.
+  const box = (await page.getByTestId('bed-canvas').boundingBox())!;
+  const inner = before
+    .map((p, i) => ({ ...p, i }))
+    .filter((p) => p.x > box.x + box.width * 0.4 && p.x < box.x + box.width * 0.55);
+  expect(inner).toHaveLength(4);
+  await dragBox(page, inner, 10);
+  await expect(picked(page)).toHaveCount(4);
+  await dragFrom(page, inner[0], 0, 50);
+  await expect.poll(async () => (await nodeCentres(page))[inner[0].i].y).toBeGreaterThan(inner[0].y + 40);
+  expectMoved(
+    before,
+    await nodeCentres(page),
+    inner.map((p) => p.i),
+    0,
+    50,
+  );
+  await page.keyboard.press('ControlOrMeta+z');
+  await expect.poll(async () => (await nodeCentres(page))[inner[0].i].y).toBeLessThan(inner[0].y + 1);
+  await expect(page.getByTestId('status-bar')).toContainText('2 objects');
+});
+
+test('a click on a node picks it without moving it', async ({ page }) => {
+  await sevenNodes(page);
+  const before = await nodeCentres(page);
+  // A press that wanders less than the drag threshold is a click.
+  await page.mouse.move(before[3].x, before[3].y);
+  await page.mouse.down();
+  await page.mouse.move(before[3].x + 2, before[3].y + 1);
+  await page.mouse.up();
+  await expect(picked(page)).toHaveCount(1);
+  expectMoved(before, await nodeCentres(page), [], 0, 0);
+});

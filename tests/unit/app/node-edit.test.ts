@@ -200,3 +200,88 @@ describe('deleting several nodes', () => {
     expect(deleteNodes(paths, [{ path: 0, index: 3 }])).toBe(paths);
   });
 });
+
+import { moveGroup, moveNodes } from '../../../src/app/canvas/node-edit';
+import type { Mat2D } from 'libopenlaser/geometry';
+describe('moving several nodes as a group', () => {
+  // A closed cubic speck, explicitly closed: every anchor owns one incoming and one outgoing handle.
+  const speck: PathData = {
+    start: { x: 5, y: 4 },
+    closed: true,
+    segments: [
+      { type: 'C', c1: { x: 5.5, y: 4 }, c2: { x: 6, y: 4.5 }, to: { x: 6, y: 5 } },
+      { type: 'C', c1: { x: 6, y: 5.5 }, c2: { x: 5.5, y: 6 }, to: { x: 5, y: 6 } },
+      { type: 'C', c1: { x: 4.5, y: 6 }, c2: { x: 4, y: 5.5 }, to: { x: 4, y: 5 } },
+      { type: 'C', c1: { x: 4, y: 4.5 }, c2: { x: 4.5, y: 4 }, to: { x: 5, y: 4 } },
+    ],
+  };
+  const square: PathData = {
+    start: { x: 0, y: 0 },
+    closed: true,
+    segments: [
+      { type: 'L', to: { x: 10, y: 0 } },
+      { type: 'L', to: { x: 10, y: 10 } },
+      { type: 'L', to: { x: 0, y: 10 } },
+    ],
+  };
+  const shift = (v: { x: number; y: number }, dx: number, dy: number) => ({ x: v.x + dx, y: v.y + dy });
+
+  it('moves every picked anchor by the same distance and leaves the rest', () => {
+    const [next] = moveNodes(
+      [square],
+      [
+        { path: 0, index: 0 },
+        { path: 0, index: 1 },
+      ],
+      { x: 3, y: -2 },
+    );
+    expect(next.start).toEqual({ x: 0, y: 0 });
+    expect(next.segments[0].to).toEqual({ x: 13, y: -2 });
+    expect(next.segments[1].to).toEqual({ x: 13, y: 8 });
+    expect(next.segments[2].to).toEqual({ x: 0, y: 10 });
+    expect(square.segments[0].to).toEqual({ x: 10, y: 0 });
+  });
+
+  it('carries each handle with its own anchor exactly once, including the closing anchor', () => {
+    // Every anchor picked: the whole speck must translate rigidly.
+    const all = [-1, 0, 1, 2].map((index) => ({ path: 0, index }));
+    const [next] = moveNodes([speck], all, { x: 2, y: 1 });
+    expect(next.start).toEqual(shift(speck.start, 2, 1));
+    next.segments.forEach((s, i) => {
+      const o = speck.segments[i];
+      if (s.type !== 'C' || o.type !== 'C') throw new Error('Expected cubic segments');
+      expect(s.to).toEqual(shift(o.to, 2, 1));
+      expect(s.c1).toEqual(shift(o.c1, 2, 1));
+      expect(s.c2).toEqual(shift(o.c2, 2, 1));
+    });
+    // The explicit closing copy still matches the start.
+    expect(next.segments.at(-1)!.to).toEqual(next.start);
+  });
+
+  it('ignores curve handles and unknown nodes, and returns the paths unchanged when nothing moves', () => {
+    const paths = [speck];
+    expect(moveNodes(paths, [], { x: 1, y: 1 })).toBe(paths);
+    expect(moveNodes(paths, [{ path: 0, index: 0, control: 'c1' }], { x: 1, y: 1 })).toBe(paths);
+    expect(moveNodes(paths, [{ path: 4, index: 0 }], { x: 1, y: 1 })).toBe(paths);
+  });
+
+  it('moves picks on several objects the same distance on the bed, whatever their transforms', () => {
+    const plain: Mat2D = [1, 0, 0, 1, 50, 50];
+    // Scaled ×2 and turned 90°: a bed move of (4, 0) is (0, -2) in its own space.
+    const turned: Mat2D = [0, 2, -2, 0, 20, 20];
+    const moved = moveGroup(
+      [
+        { id: 'a', paths: [square], transform: plain, nodes: [{ path: 0, index: 0 }] },
+        { id: 'b', paths: [square], transform: turned, nodes: [{ path: 0, index: 1 }] },
+        { id: 'c', paths: [square], transform: [0, 0, 0, 0, 0, 0], nodes: [{ path: 0, index: 0 }] },
+      ],
+      { x: 4, y: 0 },
+    );
+    expect(moved.get('a')![0].segments[0].to).toEqual({ x: 14, y: 0 });
+    const b = moved.get('b')![0].segments[1].to;
+    expect(b.x).toBeCloseTo(10);
+    expect(b.y).toBeCloseTo(8);
+    // A flattened object cannot be edited by its nodes; it is skipped.
+    expect(moved.has('c')).toBe(false);
+  });
+});
