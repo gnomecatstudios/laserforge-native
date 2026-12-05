@@ -235,8 +235,8 @@
   {#if editor.tool === 'node' && editor.view === 'design'}
     <p>
       Click a path to add a node; drag nodes or curve handles to edit. Drag a box or Shift+click to pick
-      several nodes, then drag any of them to move them together, or press Delete (or Alt+click a node) to
-      remove them. Pick two nodes and press J to join them.
+      several nodes, then drag one to move them all, press Delete (or Alt+click a node) to remove them, or
+      Simplify just them. Pick two nodes and press J to join them.
     </p>
   {/if}
 </div>

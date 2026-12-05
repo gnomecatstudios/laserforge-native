@@ -1,4 +1,13 @@
-import { applyLinear, invert, type Mat2D, type PathData, type Vec2 } from 'libopenlaser/geometry';
+import {
+  apply,
+  applyLinear,
+  IDENTITY,
+  invert,
+  simplifyPath,
+  type Mat2D,
+  type PathData,
+  type Vec2,
+} from 'libopenlaser/geometry';
 
 export interface NodeRef {
   path: number;
@@ -342,6 +351,108 @@ export function anchorCount(path: PathData): number {
   const last = path.segments.at(-1);
   const explicitClose = path.closed && last?.to.x === path.start.x && last?.to.y === path.start.y;
   return path.segments.length + (explicitClose ? 0 : 1);
+}
+
+/**
+ * Simplifies only the picked anchors, by the rules of Simplify Path (`simplifyPath`): a picked
+ * anchor goes when the path stays within `tolerance` millimetres on the bed (through `transform`)
+ * of where it ran, and sharp polyline corners and joins between curves stay. Every anchor that is
+ * not picked stays exactly where it is, as do the two ends of an open path, so one rough stretch
+ * of an outline smooths out and the rest is left alone. With every anchor of a path picked, the
+ * path simplifies as Simplify Path would simplify it.
+ *
+ * A closed path keeps its seam where that anchor stays, and never folds into a line. Curve handles
+ * and unknown nodes are ignored. Returns `paths` itself when no anchor goes.
+ */
+export function simplifyNodes(
+  paths: PathData[],
+  nodes: NodeRef[],
+  tolerance: number,
+  transform: Mat2D = IDENTITY,
+): PathData[] {
+  if (!Number.isFinite(tolerance) || tolerance <= 0) return paths;
+  // Picked anchors of each path, as positions in its chain (`NodeRef.index` + 1).
+  const picked = new Map<number, Set<number>>();
+  for (const node of nodes) {
+    const path = paths[node.path];
+    if (!path || node.control || node.index < -1 || node.index > anchorCount(path) - 2) continue;
+    if (!picked.has(node.path)) picked.set(node.path, new Set());
+    picked.get(node.path)!.add(node.index + 1);
+  }
+  let changed = false;
+  const next = paths.map((path, i) => {
+    const anchors = picked.get(i);
+    const result = anchors ? simplifyPicked(path, anchors, tolerance, transform) : path;
+    if (result !== path) changed = true;
+    return result;
+  });
+  return changed ? next : paths;
+}
+
+/** Twice the signed area of a polygon. */
+function area(points: Vec2[]): number {
+  return points.reduce((sum, p, i) => {
+    const q = points[(i + 1) % points.length];
+    return sum + p.x * q.y - q.x * p.y;
+  }, 0);
+}
+
+/** `simplifyNodes` for one path, with its picked anchors as chain positions. */
+function simplifyPicked(path: PathData, picked: Set<number>, tolerance: number, transform: Mat2D): PathData {
+  const chain = chainOf(path);
+  const n = chain.anchors.length;
+  if (n < 3) return path;
+  const held = chain.anchors.map((_, k) => !picked.has(k) || (!chain.closed && (k === 0 || k === n - 1)));
+  let stops = held.flatMap((hold, k) => (hold ? [k] : []));
+  if (!stops.length) return simplifyPath(path, tolerance, transform);
+  if (chain.closed && stops.length === 1) {
+    // A loop held by one anchor also keeps the picked anchor farthest from it, as Simplify Path
+    // does, so the loop has two sides to simplify and never folds into a line.
+    const world = chain.anchors.map((p) => apply(transform, p));
+    const from = world[stops[0]];
+    let farthest = -1;
+    let reach = -1;
+    world.forEach((p, k) => {
+      const d = Math.hypot(p.x - from.x, p.y - from.y);
+      if (k !== stops[0] && d > reach) [farthest, reach] = [k, d];
+    });
+    stops = [stops[0], farthest].sort((a, b) => a - b);
+  }
+  // Simplify each stretch from one held anchor to the next, all the way round a closed path; the
+  // held anchors are a stretch's ends, so they stay put.
+  if (chain.closed) stops = [...stops, stops[0] + n];
+  const segments: Segment[] = [];
+  for (let s = 0; s + 1 < stops.length; s++) {
+    const stretch = Array.from(
+      { length: stops[s + 1] - stops[s] },
+      (_, t) => chain.segments[(stops[s] + t) % n],
+    );
+    const start = chain.anchors[stops[s] % n];
+    segments.push(
+      ...simplifyPath({ start, segments: stretch, closed: false }, tolerance, transform).segments,
+    );
+  }
+  if (segments.length === chain.segments.length) return path;
+  if (!chain.closed) return { ...path, segments };
+
+  // The loop runs from the first held anchor. A loop of straight lines needs three corners and
+  // must keep its winding, or it has folded.
+  const corners = segments.map((s) => s.to);
+  if (segments.every((s) => s.type === 'L')) {
+    if (corners.length < 3) return path;
+    if (chain.segments.every((s) => s.type === 'L') && area(corners) * area(chain.anchors) <= 0) return path;
+  }
+  // Start where the path started when that anchor stays, so its seam and the laser's way in stay.
+  const first = chain.anchors[stops[0]];
+  const at = (r: number) => (r ? segments[r - 1].to : first);
+  let r = segments.findIndex((_, q) => at(q).x === path.start.x && at(q).y === path.start.y);
+  if (r < 0) r = 0;
+  let loop = [...segments.slice(r), ...segments.slice(0, r)];
+  // An implicit closing line stays implicit; a curve back to the start closes it explicitly.
+  const last = path.segments.at(-1);
+  const explicit = last?.to.x === path.start.x && last?.to.y === path.start.y;
+  if (!explicit && loop.at(-1)!.type === 'L') loop = loop.slice(0, -1);
+  return { ...path, start: at(r), segments: loop };
 }
 
 /**
