@@ -73,3 +73,49 @@ test('editing nodes and moving objects keeps the zoom', async ({ page }) => {
   await page.keyboard.press('ArrowRight');
   expect(await percent(page), 'after nudging').toBe(zoomed);
 });
+
+test('the bed refits as the window resizes, until you zoom', async ({ page }) => {
+  await newProject(page);
+  const start = await percent(page);
+  // The app window opens at a default size and then maximizes.
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  await expect.poll(() => percent(page)).toBeGreaterThan(start);
+  await page.setViewportSize({ width: 1000, height: 650 });
+  await expect.poll(() => percent(page)).toBeLessThan(start);
+
+  await page.getByRole('button', { name: 'Zoom in' }).click();
+  const zoomed = await percent(page);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.waitForTimeout(200);
+  expect(await percent(page)).toBe(zoomed);
+
+  await page.getByRole('button', { name: 'Fit bed' }).click();
+  const fitted = await percent(page);
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  await expect.poll(() => percent(page)).toBeGreaterThan(fitted);
+});
+
+test('the bed draws at the new display scaling when the window moves to another screen', async ({ page }) => {
+  await newProject(page);
+  const canvas = page.getByTestId('bed-canvas');
+  const before = await percent(page);
+  // Same window size, 150 % scaling: the ResizeObserver reports nothing.
+  const cdp = await page.context().newCDPSession(page);
+  const { width, height } = page.viewportSize()!;
+  await cdp.send('Emulation.setDeviceMetricsOverride', {
+    width,
+    height,
+    deviceScaleFactor: 1.5,
+    mobile: false,
+  });
+  await page.getByRole('button', { name: 'Zoom in' }).click();
+  const size = () =>
+    canvas.evaluate((el: HTMLCanvasElement) => ({
+      buffer: el.width,
+      css: el.clientWidth,
+      dpr: devicePixelRatio,
+    }));
+  await expect.poll(async () => (await size()).dpr).toBe(1.5);
+  await expect.poll(async () => (await size()).buffer).toBe(Math.round((await size()).css * 1.5));
+  expect(await percent(page)).toBeGreaterThan(before);
+});

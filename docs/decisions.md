@@ -66,6 +66,13 @@ Append-only log of architecture and product decisions. Newest entries go at the 
 ## UI
 
 - **Canvas** is Canvas 2D. Vector objects cache an object-space `Path2D` and are transformed with `addPath`, so strokes keep a constant pixel width. The toolpath preview batches moves into bed-space `Path2D` chunks of 16k moves per power shade, so million-segment jobs redraw with a few dozen stroke calls.
+- **A fitted bed follows the window.** After Fit bed, a new project or an opened one, the bed is
+  fitted again whenever the canvas changes size (the app window maximizing after it opens, the
+  Machine panel docking, a smaller screen), so it never stays small or cut off. Zooming, panning
+  or Zoom to item ends that; from then on a resize keeps the zoom and keeps what was in the middle
+  in the middle. The canvas buffer is drawn at the display scaling it was sized for, and is sized
+  again when the scaling changes without a resize (a window dragged to a screen with another
+  scale), so the bed is never drawn too large for its canvas.
 - **Image previews** are dithered in a worker at up to 1.5 MP, tinted in the layer colour and cached per object and settings. The raw image shows faintly while a preview computes.
 - **Two workers:** compile on one (a newer compile restarts it), parsing and image previews on the other, so a long photo compile never blocks previews.
 - **Esc stops a job from anywhere,** including text fields. Every other shortcut stays out of text fields (SPEC §9.6) and out of open dialogs.

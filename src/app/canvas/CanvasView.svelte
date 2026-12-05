@@ -68,6 +68,8 @@
   let host: HTMLDivElement;
   let el: HTMLCanvasElement;
   let ctx: CanvasRenderingContext2D | null = null;
+  /** Device pixels per CSS pixel the canvas buffer was sized for; drawing must use the same. */
+  let pixelRatio = 1;
   let frame = 0;
   let spaceHeld = $state(false);
   let hoverHandle = $state<HandleId | null>(null);
@@ -203,12 +205,21 @@
     return handlesFor(selectionBox(bedRectToScreen(canvas.view, bed, selectionBounds)), rotatable);
   }
 
+  /** Sizes the canvas buffer for its CSS size at the current display scaling. */
+  function sizeBuffer(width: number, height: number) {
+    pixelRatio = window.devicePixelRatio || 1;
+    el.width = Math.max(1, Math.round(width * pixelRatio));
+    el.height = Math.max(1, Math.round(height * pixelRatio));
+  }
+
   function draw() {
     // `el` is unbound when the view closes (Trace or Depth Apply returns to Design); a frame
     // queued just before must not read the theme from a canvas that is gone.
     if (!ctx || !el) return;
-    const dpr = window.devicePixelRatio || 1;
     const { width, height } = canvas.size;
+    // Display scaling changed (the window moved to another screen): size the buffer for it first.
+    if ((window.devicePixelRatio || 1) !== pixelRatio) sizeBuffer(width, height);
+    const dpr = pixelRatio;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     const palette = readPalette(el);
     bedColor = palette.bed;
@@ -690,27 +701,29 @@
     ctx = el.getContext('2d');
     const resize = () => {
       const r = host.getBoundingClientRect();
-      const dpr = window.devicePixelRatio || 1;
-      el.width = Math.max(1, Math.round(r.width * dpr));
-      el.height = Math.max(1, Math.round(r.height * dpr));
+      sizeBuffer(r.width, r.height);
       el.style.width = `${r.width}px`;
       el.style.height = `${r.height}px`;
-      const before = canvas.size;
-      canvas.size = { width: r.width, height: r.height };
-      if (!canvas.fitted && r.width > 0) canvas.fit(bed);
-      else if (r.width > 0 && before.width > 0) {
-        // Keep what was in the middle in the middle, e.g. when the Machine panel docks beside it.
-        canvas.view = {
-          ...canvas.view,
-          offsetX: canvas.view.offsetX + (r.width - before.width) / 2,
-          offsetY: canvas.view.offsetY + (r.height - before.height) / 2,
-        };
-      }
+      canvas.resize({ width: r.width, height: r.height }, bed);
       invalidate();
     };
     const observer = new ResizeObserver(resize);
     observer.observe(host);
     resize();
+    // Display scaling can change while the canvas keeps its CSS size (the window dragged to another
+    // screen, the system scale changed), which the ResizeObserver does not report. Redraw, and
+    // draw() sizes the buffer for the new scale.
+    let scaling: MediaQueryList | null = null;
+    const watchScaling = () => {
+      scaling?.removeEventListener('change', rescale);
+      scaling = window.matchMedia(`(resolution: ${window.devicePixelRatio || 1}dppx)`);
+      scaling.addEventListener('change', rescale);
+    };
+    const rescale = () => {
+      invalidate();
+      watchScaling();
+    };
+    watchScaling();
     const keydown = (e: KeyboardEvent) => {
       if (
         e.code === 'Space' &&
@@ -732,6 +745,7 @@
     window.addEventListener('keyup', keyup);
     return () => {
       observer.disconnect();
+      scaling?.removeEventListener('change', rescale);
       theme.disconnect();
       scheme.removeEventListener('change', invalidate);
       window.removeEventListener('keydown', keydown);
