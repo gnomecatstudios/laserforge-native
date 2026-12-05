@@ -603,7 +603,7 @@ class MachineController {
     const { job, bounds, plan } = prepared;
     this.frameLoop = options.loop ?? false;
     this.framePass = 0;
-    let outcome: JobOutcome | null = null;
+    let outcome: JobOutcome | null;
     try {
       do {
         this.framePass++;
