@@ -353,6 +353,60 @@ test('Start job homes before the job and again after it finishes, but not after 
   await expect(homes).toHaveCount(before + 3);
 });
 
+test('stopping a frame homes the machine; a single frame that ends on its own does not', async ({ page }) => {
+  test.setTimeout(120_000);
+  await newProject(page);
+  await page.getByTestId('tool-rect').click();
+  await dragOnCanvas(page, [0.45, 0.45], [0.5, 0.5]);
+  await connectVirtual(page);
+  await openConsole(page);
+  const log = page.getByTestId('console');
+  const input = page.getByTestId('console-input');
+  await input.fill('$$');
+  await input.press('Enter');
+  await expect(log).toContainText('$130=');
+  if (!((await log.textContent()) ?? '').includes('$22=1')) {
+    await input.fill('$22=1');
+    await input.press('Enter');
+  }
+
+  // Each line the console sent as exactly "$H" (not the "'$H'|'$X' to unlock" hint).
+  const homes = log.locator('.entry').filter({ hasText: /\$H\s*$/ });
+  const before = await homes.count();
+  const frame = page.getByTestId('frame');
+  const state = page.getByTestId('machine-state');
+  await openMachine(page);
+  await page.getByTestId('frame-repeat').click();
+  await expect(frame).toHaveText(/Frame until stopped/);
+
+  // Stop during a repeating frame: it homed first (the machine was not homed), then homes again.
+  await frame.click();
+  await expect(page.getByTestId('frame-panel')).toContainText('Pass 1', { timeout: 30_000 });
+  await expect(homes).toHaveCount(before + 1);
+  await page.getByTestId('stop').click();
+  await expect(homes).toHaveCount(before + 2, { timeout: 15_000 });
+  await expect(frame).toBeEnabled({ timeout: 30_000 });
+  await expect(state).toHaveText(/IDLE/i, { timeout: 15_000 });
+
+  // "Stop after this pass" ends the loop, then homes. Homed already, so no homing before it.
+  await frame.click();
+  await expect(page.getByTestId('frame-panel')).toContainText('Pass 2', { timeout: 30_000 });
+  await expect(homes).toHaveCount(before + 2);
+  await page.getByTestId('frame-stop-loop').click();
+  await expect(homes).toHaveCount(before + 3, { timeout: 30_000 });
+  await expect(frame).toBeEnabled({ timeout: 30_000 });
+  await expect(state).toHaveText(/IDLE/i, { timeout: 15_000 });
+
+  // A single frame ends on its own and leaves the head at the frame.
+  await page.getByTestId('frame-repeat').click();
+  await expect(frame).not.toHaveText(/Frame until stopped/);
+  await frame.click();
+  await expect(page.getByTestId('frame-panel')).toContainText('Tracing', { timeout: 10_000 });
+  await expect(frame).toBeEnabled({ timeout: 30_000 });
+  await page.waitForTimeout(2000);
+  await expect(homes).toHaveCount(before + 3);
+});
+
 test('the Job origin is one compact row with Absolute and User; only User shows the anchor and origin buttons', async ({
   page,
 }) => {

@@ -586,7 +586,7 @@ class MachineController {
   /**
    * Traces the job outline. With `loop`, it keeps tracing until Stop (or "Stop framing"), so you can
    * walk to the machine and line things up. Each pass is its own mini-job through the runner, so
-   * Stop behaves exactly as during a job.
+   * Stop behaves exactly as during a job. Stopping a frame then homes the machine.
    */
   async frame(options: { loop?: boolean; wholeJob?: boolean } = {}): Promise<void> {
     if (this.framing || this.frameStarting) return;
@@ -603,10 +603,11 @@ class MachineController {
     const { job, bounds, plan } = prepared;
     this.frameLoop = options.loop ?? false;
     this.framePass = 0;
+    let outcome: JobOutcome | null = null;
     try {
       do {
         this.framePass++;
-        const outcome = await this.run(plan.lines, 'frame', undefined, job.offset);
+        outcome = await this.run(plan.lines, 'frame', undefined, job.offset);
         if (outcome !== 'completed') break;
         // Only a frame of the whole job counts as "framed" in the pre-flight.
         if (plan.wholeJob) this.framedKey = boundsKey(bounds);
@@ -617,6 +618,12 @@ class MachineController {
       this.framing = false;
       this.frameLoop = false;
     }
+    // Stopping a frame homes the machine, ready for the job: Stop (whose reset out of the hold
+    // usually leaves GRBL in ALARM:3 with its position lost), or "Stop after this pass" on a
+    // repeating frame. A single frame that ends on its own, or a failed one, stays put.
+    const stopped =
+      outcome === 'aborted' || (options.loop === true && outcome === 'completed' && !this.state.alarm);
+    if (stopped && this.connected && this.canAutoHome()) await this.autoHome();
   }
 
   /**
@@ -677,8 +684,9 @@ class MachineController {
     this.autoHoming = true;
     this.homingStopped = false;
     try {
-      // GRBL takes $H only when Idle, and a job's last moves can still be finishing.
-      await this.waitForIdle();
+      // GRBL takes $H when Idle or in Alarm (as Stop often leaves it), not while moves are still
+      // finishing.
+      await this.waitForIdle(3000, true);
       toast.info('Homing…');
       await driver.home();
       // The controller reports Idle a moment after the homing cycle ends.
@@ -702,9 +710,11 @@ class MachineController {
     this.frameLoop = false;
   }
 
-  private async waitForIdle(timeoutMs = 3000): Promise<void> {
+  /** Waits for Idle, or with `orAlarm` for Alarm too, up to the timeout. */
+  private async waitForIdle(timeoutMs = 3000, orAlarm = false): Promise<void> {
     const start = Date.now();
-    while (this.connected && this.state.status !== 'Idle' && Date.now() - start < timeoutMs) {
+    const settled = () => this.state.status === 'Idle' || (orAlarm && this.state.status === 'Alarm');
+    while (this.connected && !settled() && Date.now() - start < timeoutMs) {
       await new Promise((resolve) => setTimeout(resolve, 50));
     }
   }

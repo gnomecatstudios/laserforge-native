@@ -610,6 +610,13 @@ is `cam/raster/depth.ts`; it runs on the preview worker.
   without homing (`$22=0`) are unchanged.
 - **No setting for it.** Homing takes seconds on a desktop laser, and an option to turn it off
   would bring back the not-homed question.
+- **Stopping a frame homes the machine,** ready for the job: Stop during any frame, or "Stop
+  after this pass" on a repeating one. Unlike a job, nothing burned, so there is nothing to look
+  at where the head stopped, and Stop's reset out of the hold usually leaves GRBL in ALARM:3 with
+  its position lost, which homing clears. A single frame that ends on its own stays at the frame,
+  and a failed frame stays put. The same rules apply: `$22=1`, no rotary, Stop ends the homing.
+- **Homing starts from Alarm at once.** GRBL takes `$H` in Alarm, so the app waits only for
+  moves to finish, not for Idle, which an alarmed machine never reaches.
 
 ## Boolean operations on images, without tracing
 
