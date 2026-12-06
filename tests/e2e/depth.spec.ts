@@ -91,3 +91,75 @@ test('An image opens in Depth mode from its settings, and Done goes back to Desi
   await expect(page.getByTestId('view-design')).toHaveAttribute('aria-pressed', 'true');
   await expect(page.getByTestId('image-inspector')).toBeVisible();
 });
+
+/** The darkest gray in the drawn depth map preview: 0 is full depth. */
+function darkest(page: Page): Promise<number> {
+  return page.getByTestId('depth-map').evaluate((c: HTMLCanvasElement) => {
+    const data = c.getContext('2d')!.getImageData(0, 0, c.width, c.height).data;
+    let low = 255;
+    for (let i = 0; i < data.length; i += 4) low = Math.min(low, data[i]);
+    return low;
+  });
+}
+
+/** Types a length or number into a depth panel field and commits it. */
+async function enter(page: Page, testid: string, value: string) {
+  const field = page.getByTestId(testid);
+  await field.fill(value);
+  await field.press('Enter');
+}
+
+test('The material’s thickness and max depth hold the relief, and are remembered', async ({ page }) => {
+  await newProject(page);
+  await importFile(page, 'portrait.png');
+  await page.getByTestId('view-depth').click();
+  await expect(page.getByTestId('depth-panel')).toBeVisible();
+  await expect(page.getByTestId('depth-thickness')).toBeVisible();
+  await expect(page.getByTestId('depth-max-mm')).toBeVisible();
+
+  await enter(page, 'depth-thickness', '3');
+  await enter(page, 'depth-max-mm', '1.5');
+  // Until full power depth is measured, the max depth can't set the limit yet.
+  await expect(page.getByTestId('depth-measure')).toBeVisible();
+  await expect(page.getByTestId('depth-deepest')).toContainText('1.50 mm, leaving 1.50 mm of 3.00 mm');
+  await expect(page.getByTestId('depth-max')).toHaveValue(/^100/);
+
+  await expect.poll(() => darkest(page), { timeout: 15_000 }).toBeLessThan(40);
+  await enter(page, 'depth-full', '3');
+  await expect(page.getByTestId('depth-measure')).toHaveCount(0);
+  await expect(page.getByTestId('depth-max')).toHaveValue(/^50/);
+  await expect(page.getByTestId('depth-deepest')).toContainText('Deepest point: 1.50 mm');
+  // The map itself goes no deeper than half: its darkest gray is mid-gray.
+  await expect.poll(() => darkest(page), { timeout: 15_000 }).toBeGreaterThanOrEqual(126);
+  await page.getByTestId('depth-panel').screenshot({ path: '/tmp/laserforge-depth-material.png' });
+
+  // The limit and the max depth stay in step either way round.
+  await enter(page, 'depth-max', '25');
+  await expect(page.getByTestId('depth-max-mm')).toHaveValue(/^0\.75/);
+
+  // Too close to the back of the board.
+  await enter(page, 'depth-max-mm', '2.8');
+  await expect(page.getByTestId('depth-through')).toBeVisible();
+  // No deeper than the board itself.
+  await enter(page, 'depth-max-mm', '9');
+  await expect(page.getByTestId('depth-max-mm')).toHaveValue(/^3\.00/);
+  await enter(page, 'depth-max-mm', '1');
+  await expect(page.getByTestId('depth-through')).toHaveCount(0);
+
+  // Full power that can't reach the max depth.
+  await enter(page, 'depth-full', '0.5');
+  await expect(page.getByTestId('depth-short')).toContainText('0.50 mm');
+  await enter(page, 'depth-full', '2');
+  await expect(page.getByTestId('depth-short')).toHaveCount(0);
+
+  // The material is remembered for the next session. Let the autosave land, so the reload
+  // reopens the project with its image.
+  await expect(page.getByText('Saved in browser')).toBeVisible({ timeout: 10_000 });
+  await page.reload();
+  await expect(page.getByTestId('workspace')).toBeVisible();
+  await page.getByTestId('view-depth').click();
+  await expect(page.getByTestId('depth-thickness')).toHaveValue(/^3\.00/);
+  await expect(page.getByTestId('depth-max-mm')).toHaveValue(/^1\.00/);
+  await expect(page.getByTestId('depth-full')).toHaveValue(/^2\.00/);
+  await expect(page.getByTestId('depth-max')).toHaveValue(/^50/);
+});

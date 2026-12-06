@@ -1,7 +1,7 @@
 /**
  * Depth mode: the depth map settings, the live preview of the image being shown, and adding the
  * map to the design. Settings last for the session, as Trace's do, so the next image comes out
- * the way the last one did.
+ * the way the last one did; the material (its thickness and max depth) is remembered for longer.
  *
  * The preview runs on the preview worker. While settings are scrubbed only one request is in
  * flight; the newest waiting one goes next and the ones in between are skipped. Results for the
@@ -14,9 +14,12 @@ import type { ImageObject } from 'libopenlaser/project';
 import { toast } from '$lib/ui/toasts.svelte';
 import { errorMessage, reportError } from '$lib/ui/errors';
 import type { DepthRequest, DepthResult } from '$lib/workers/protocol';
+import { normalizeDepthMaterial, NO_DEPTH_MATERIAL, type DepthMaterial } from '$lib/storage/preferences';
 import { depthInWorker } from '../lib/cam-client';
+import { burnsThrough, deepestMm as deepestOf, depthLimit, maxDepthFor } from '../lib/depth-material';
 import { placeDepthMap, type DepthPlaced } from '../lib/depth-place';
 import { editor } from '../state/editor.svelte';
+import { preferences } from '../state/preferences.svelte';
 
 /** Beside the original: the depth map itself, or the relief it carves, lit. */
 export type DepthCompare = 'depth' | 'relief';
@@ -39,28 +42,44 @@ class DepthState {
   keepOriginal = $state(true);
   compare = $state<DepthCompare>('depth');
   /**
-   * What the user measured, mm, 0 when unknown: how deep black (full power) burns with the depth
-   * layer's settings, and how thick the material is. With them the depth limit reads in mm and
-   * warns before the relief would go through.
+   * The material in the machine (see `DepthMaterial`): how thick it is, the deepest the relief may
+   * go into it, and how deep full power burns. Remembered in Preferences between sessions.
    */
-  fullDepthMm = $state(0);
-  thicknessMm = $state(0);
+  get material(): DepthMaterial {
+    return preferences.value.depthMaterial ?? NO_DEPTH_MATERIAL;
+  }
 
-  /** The deepest point, mm, when full depth is known. */
+  setMaterial(patch: Partial<DepthMaterial>): void {
+    void preferences.update({ depthMaterial: normalizeDepthMaterial({ ...this.material, ...patch }) });
+  }
+
+  /** The depth limit the map is made with, percent: from the max depth when it can be, else as set. */
+  get limit(): number {
+    return depthLimit(this.material, this.settings.maxDepth ?? 100);
+  }
+
+  /** The settings the map is made with: these, held to the material's max depth. */
+  get mapSettings(): DepthSettings {
+    return { ...this.settings, maxDepth: this.limit };
+  }
+
+  /**
+   * Sets the depth limit, percent. With full power depth known it is kept as the max depth in mm,
+   * so the two always agree.
+   */
+  setLimit(percent: number): void {
+    if (this.material.fullDepthMm > 0) this.setMaterial({ maxDepthMm: maxDepthFor(this.material, percent) });
+    else this.set('maxDepth', percent);
+  }
+
+  /** How deep the deepest point goes, mm, when that is known (see `deepestMm`). */
   get deepestMm(): number | null {
-    return this.fullDepthMm > 0 ? (this.fullDepthMm * (this.settings.maxDepth ?? 100)) / 100 : null;
+    return deepestOf(this.material, this.limit);
   }
 
   /** The relief would reach the back of the material (or within a tenth of it). */
   get throughRisk(): boolean {
-    const deepest = this.deepestMm;
-    return deepest !== null && this.thicknessMm > 0 && deepest >= this.thicknessMm * 0.9;
-  }
-
-  /** Sets the depth limit in mm (needs full depth), as a share of full depth. */
-  setMaxDepthMm(mm: number): void {
-    if (this.fullDepthMm <= 0) return;
-    this.set('maxDepth', Math.max(1, Math.min(100, (mm / this.fullDepthMm) * 100)));
+    return burnsThrough(this.material, this.limit);
   }
 
   /** The newest preview, for the image `previewAsset`. */
@@ -167,7 +186,7 @@ class DepthState {
       const result = await depthInWorker({
         assetId: asset.id,
         blob: asset.data,
-        settings: $state.snapshot(this.settings),
+        settings: $state.snapshot(this.mapSettings),
         widthMm,
         heightMm,
         purpose: 'output',

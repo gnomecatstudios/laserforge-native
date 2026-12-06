@@ -63,7 +63,7 @@
     depth.schedule({
       assetId: asset.id,
       blob: asset.data,
-      settings: $state.snapshot(depth.settings),
+      settings: $state.snapshot(depth.mapSettings),
       widthMm: sizeMm.w,
       heightMm: sizeMm.h,
     });

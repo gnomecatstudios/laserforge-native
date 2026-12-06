@@ -719,5 +719,14 @@ from a depth model, focal points picked by hand, one cut layer per sheet. The li
 
 - **`DepthSettings.maxDepth`** (1–100 %, default 100) raises the depth map's floor so black
   becomes that share of full depth; the surface stays white. Styles keep the limit: it is about
-  the material, not the look. Optional "Full power burns" and "Material thickness" (session
-  only) show the limit in mm and warn when the deepest point comes within 10 % of the back.
+  the material, not the look.
+- **The material sets the limit in mm** (`Preferences.depthMaterial`: thickness, max depth and
+  how deep full power burns, 0 when not set). With the max depth and full power depth both
+  known, the map's limit is max depth ÷ full power depth (capped at 100 %), and editing the
+  percent writes the max depth back, so the two never disagree; otherwise the percent is set by
+  hand. Without the full power depth a max depth can't be held, since only the laser, the
+  layer's speed and passes and the material decide how deep black burns: the panel says so.
+- **Remembered in Preferences, not the project.** It describes the stock and the machine, like
+  units, so the next relief on the same board holds to the same depth. Depth mode warns when the
+  deepest point comes within 10 % of the back, and Max depth can't be set deeper than the
+  material.

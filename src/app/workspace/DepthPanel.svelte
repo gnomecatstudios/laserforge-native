@@ -14,6 +14,9 @@
   import LengthField from '../lib/LengthField.svelte';
   import BedThumbnail from './BedThumbnail.svelte';
   import { depth } from './depth.svelte';
+  import { fallsShort, holdsMaxDepth } from '../lib/depth-material';
+  import { lengthLabel } from '../lib/units';
+  import { preferences } from '../state/preferences.svelte';
 
   interface Props {
     image: ImageObject;
@@ -27,6 +30,12 @@
   let { image, transparent, widthMm, heightMm }: Props = $props();
 
   const s = $derived(depth.settings);
+  const m = $derived(depth.material);
+  /** The max depth sets the depth limit: both it and the full power depth are known. */
+  const held = $derived(holdsMaxDepth(m));
+  const short = $derived(fallsShort(m));
+  const system = $derived(preferences.value.units);
+  const lengthText = (mm: number) => lengthLabel(mm, system, 2);
   const photo = $derived(s.method === 'photo');
 
   const PROFILES: Array<[DepthProfile, string, string]> = [
@@ -257,60 +266,81 @@
         The map goes on its own layer, engraved in Grayscale: the laser's power follows the gray, so black
         burns deepest. More passes or a slower speed carve deeper.
       </p>
-      <NumberField
-        label="Depth limit"
-        hint="How deep the deepest point goes, as a share of full depth (black at the layer's full power). The whole relief is squeezed into it, so the material isn't burned through"
-        unit="%"
-        value={s.maxDepth ?? 100}
-        min={1}
-        max={100}
-        presets={[100, 75, 50, 25]}
-        presetLabel={(v) => (v === 100 ? 'No limit' : `${v}%`)}
-        onchange={(v) => set('maxDepth', v)}
-        testid="depth-max"
+      <LengthField
+        label="Material thickness"
+        hint="How thick the material in the machine actually is, measured with calipers. Warns before the relief would get close to the back"
+        value={m.thicknessMm}
+        min={0}
+        max={200}
+        step={0.5}
+        decimals={2}
+        showUnit
+        onchange={(v) => depth.setMaterial({ thicknessMm: v })}
+        testid="depth-thickness"
+      />
+      <LengthField
+        label="Max depth"
+        hint="The deepest the relief may go into the material; the whole relief is squeezed into it. 0 for no limit"
+        value={m.maxDepthMm}
+        min={0}
+        max={m.thicknessMm > 0 ? m.thicknessMm : 200}
+        step={0.1}
+        decimals={2}
+        showUnit
+        onchange={(v) => depth.setMaterial({ maxDepthMm: v })}
+        testid="depth-max-mm"
       />
       <LengthField
         label="Full power burns"
-        hint="Optional: how deep black burns with this layer's power, speed and passes, measured on a scrap. Lets the limit read in mm"
-        value={depth.fullDepthMm}
+        hint="How deep black burns with this layer's power, speed and passes, measured on a scrap of the same material. Turns the max depth into the depth limit"
+        value={m.fullDepthMm}
         min={0}
         max={50}
         step={0.1}
         decimals={2}
         showUnit
-        onchange={(v) => (depth.fullDepthMm = v)}
+        onchange={(v) => depth.setMaterial({ fullDepthMm: v })}
         testid="depth-full"
       />
+      <NumberField
+        label="Depth limit"
+        hint={held
+          ? "Max depth ÷ Full power burns: how deep the deepest point goes, as a share of full depth (black at the layer's full power)"
+          : "How deep the deepest point goes, as a share of full depth (black at the layer's full power). The whole relief is squeezed into it, so the material isn't burned through"}
+        unit="%"
+        value={Math.round(depth.limit)}
+        min={1}
+        max={100}
+        presets={[100, 75, 50, 25]}
+        presetLabel={(v) => (v === 100 ? 'No limit' : `${v}%`)}
+        onchange={(v) => depth.setLimit(v)}
+        testid="depth-max"
+      />
       {#if depth.deepestMm !== null}
-        <LengthField
-          label="Deepest point"
-          hint="The depth limit in mm, from Full power burns"
-          value={depth.deepestMm}
-          min={0}
-          max={depth.fullDepthMm}
-          step={0.1}
-          decimals={2}
-          showUnit
-          onchange={(v) => depth.setMaxDepthMm(v)}
-          testid="depth-max-mm"
-        />
-        <LengthField
-          label="Material thickness"
-          hint="Optional: warns when the relief would get close to the back"
-          value={depth.thicknessMm}
-          min={0}
-          max={200}
-          step={0.5}
-          decimals={2}
-          showUnit
-          onchange={(v) => (depth.thicknessMm = v)}
-          testid="depth-thickness"
-        />
-        {#if depth.throughRisk}
-          <p class="warn" role="alert" data-testid="depth-through">
-            The deepest point would come within a tenth of the material's thickness. Lower the depth limit.
-          </p>
-        {/if}
+        <p class="note" data-testid="depth-deepest">
+          {m.fullDepthMm > 0 ? 'Deepest point' : 'Deepest point asked for'}: {lengthText(
+            depth.deepestMm,
+          )}{m.thicknessMm > 0
+            ? `, leaving ${lengthText(Math.max(0, m.thicknessMm - depth.deepestMm))} of ${lengthText(m.thicknessMm)}`
+            : ''}.
+        </p>
+      {/if}
+      {#if m.maxDepthMm > 0 && m.fullDepthMm <= 0}
+        <p class="note" data-testid="depth-measure">
+          Measure how deep full power burns on a scrap, so the map can hold to the max depth. Until then the
+          depth limit is set by hand.
+        </p>
+      {/if}
+      {#if short}
+        <p class="note" data-testid="depth-short">
+          Full power only burns {lengthText(m.fullDepthMm)} deep, so the relief stops there. Slow down or add passes
+          to go deeper.
+        </p>
+      {/if}
+      {#if depth.throughRisk}
+        <p class="warn" role="alert" data-testid="depth-through">
+          The deepest point would come within a tenth of the material's thickness. Lower the max depth.
+        </p>
       {/if}
       <Toggle
         label="Keep the original underneath"
@@ -338,10 +368,18 @@
 </aside>
 
 <style>
-  .warn {
+  .warn,
+  .note {
     margin: 0;
     font-size: 12px;
+  }
+
+  .warn {
     color: var(--ol-signal);
+  }
+
+  .note {
+    color: var(--ol-text-2);
   }
 
   .panel {
