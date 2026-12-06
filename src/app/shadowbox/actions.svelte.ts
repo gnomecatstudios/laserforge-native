@@ -27,7 +27,7 @@ export function splittableImages(project: Project | null): ImageObject[] {
   return (project?.objects.filter((o) => o.kind === 'image' && !o.reference) ?? []) as ImageObject[];
 }
 
-/** Opens the Shadow Box view on an image (the selected one, by default). */
+/** Opens the Depth tab's Shadow box side on an image (the selected one, by default). */
 export function openShadowBox(imageId?: Id): void {
   const project = editor.project;
   if (!project) return;

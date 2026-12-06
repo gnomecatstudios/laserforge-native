@@ -654,6 +654,9 @@ The Shadow Box view splits one photo into stacked sheets for a layered shadow bo
 from a depth model, focal points picked by hand, one cut layer per sheet. The library half is
 `libopenlaser/shadowbox`; the view, session and workers are under `src/app/shadowbox`.
 
+- **It lives in the Depth tab.** A switch at the top of the tab picks Relief map or Shadow box,
+  and the tab reopens on the side used last. Both start from a photo's depth, so they sit
+  together; a tab of its own crowded the view switcher.
 - **A learned depth model, for this view only.** Splitting a scene into planes needs real depth,
   which photo tones cannot give (a dark coat is not far away). The owner asked for Depth
   Anything, so the Shadow Box runs Depth Anything V2 Small (8-bit, 27 MB) with

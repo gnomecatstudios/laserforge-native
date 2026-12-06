@@ -1,8 +1,9 @@
 <script lang="ts">
   /**
-   * Shadow Box view: one photo split into stacked sheets for a layered shadow box. The stage shows
-   * the zones over the photo (where the hand tools work), one sheet as it will be cut, the whole box
-   * flattened, or the sheets stacked in 3D. The panel holds the split, the stack and the box.
+   * Shadow Box view, the Depth tab's second side: one photo split into stacked sheets for a layered
+   * shadow box. The stage shows the zones over the photo (where the hand tools work), one sheet as
+   * it will be cut, the whole box flattened, or the sheets stacked in 3D. The panel holds the
+   * split, the stack and the box.
    */
   import Check from '@lucide/svelte/icons/check';
   import ImagePlus from '@lucide/svelte/icons/image-plus';

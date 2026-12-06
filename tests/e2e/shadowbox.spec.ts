@@ -30,7 +30,9 @@ test('a photo splits by depth and by hand into sheet layers, exported one job pe
   await newProject(page);
   await importFile(page, 'portrait.png');
   await page.getByRole('button', { name: 'Split for Shadow Box' }).click();
-  await expect(page.getByTestId('view-shadowbox')).toHaveAttribute('aria-pressed', 'true');
+  // It opens in the Depth tab, on its Shadow box side.
+  await expect(page.getByTestId('view-depth')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByTestId('depth-side-shadowbox')).toHaveAttribute('aria-pressed', 'true');
 
   // No model yet and no network: load one from a file.
   await expect(page.getByTestId('shadowbox-load-model')).toBeVisible({ timeout: 20_000 });
@@ -103,7 +105,8 @@ test('a photo splits by depth and by hand into sheet layers, exported one job pe
   await expect(page.getByText('Saved in browser')).toBeVisible({ timeout: 10_000 });
   await page.reload();
   await expect(page.getByTestId('workspace')).toBeVisible();
-  await page.getByTestId('view-shadowbox').click();
+  await page.getByTestId('view-depth').click();
+  await page.getByTestId('depth-side-shadowbox').click();
   await expect(page.getByTestId('shadowbox-note')).toHaveText('Depth saved with the project.', {
     timeout: 30_000,
   });
@@ -142,8 +145,31 @@ test('without a model the zones can be painted by hand, with undo', async ({ pag
   expect(await layerNames(page)).toEqual(['Sheet numbers', 'Back panel', '1 · Background', '2 · Foreground']);
 });
 
-test('the Shadow Box tab invites an import when there is no photo', async ({ page }) => {
+test('the Depth tab holds relief maps and shadow boxes, and reopens on the side used last', async ({
+  page,
+}) => {
   await newProject(page);
+  await expect(page.getByRole('group', { name: 'View' }).getByRole('button')).toHaveText([
+    'Design',
+    'Bitmap',
+    'Depth',
+    'Preview',
+  ]);
+  await page.getByTestId('view-depth').click();
+  await expect(page.getByTestId('depth-side-relief')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByTestId('depth-import')).toBeVisible();
+
+  // With no photo yet, the shadow box side invites an import.
+  await page.getByTestId('depth-side-shadowbox').click();
+  await expect(page.getByTestId('shadowbox-import')).toBeVisible();
+
+  await page.getByTestId('view-design').click();
+  await page.getByTestId('view-depth').click();
+  await expect(page.getByTestId('depth-side-shadowbox')).toHaveAttribute('aria-pressed', 'true');
+  await page.getByTestId('depth-side-relief').click();
+  await expect(page.getByTestId('depth-import')).toBeVisible();
+
+  // The menu goes straight to the shadow box side.
   await page.getByTestId('app-menu').click();
   await page.getByTestId('menu-shadowbox').click();
   await expect(page.getByTestId('shadowbox-import')).toBeVisible();

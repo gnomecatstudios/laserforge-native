@@ -12,6 +12,7 @@
   import { openPhoneCapture } from '../phone/phone-capture.svelte';
   import { openMaterialTest } from '../state/material-test.svelte';
   import { openShadowBox } from '../shadowbox/actions.svelte';
+  import { depthSide } from './DepthWorkspace.svelte';
   import Logo from '$lib/ui/Logo.svelte';
   import { formatCombo } from '../lib/keys';
   import { DRAWING_KEYS, UPDATE_KEYS } from '../shortcuts';
@@ -247,27 +248,18 @@
     </button>
     <button
       type="button"
-      aria-pressed={editor.view === 'depth'}
+      aria-pressed={editor.view === 'depth' || editor.view === 'shadowbox'}
       disabled={!editor.project}
-      title="Depth maps for 3D relief engraving"
-      onclick={() => (editor.view = 'depth')}
+      title="Depth maps for 3D relief engraving, and shadow boxes split by depth"
+      onclick={() => {
+        if (editor.view === 'depth' || editor.view === 'shadowbox') return;
+        if (depthSide.view === 'shadowbox') openShadowBox();
+        else editor.view = 'depth';
+      }}
       data-testid="view-depth"
     >
       Depth
     </button>
-    {#if editor.view === 'shadowbox' || editor.project?.shadowBox}
-      <button
-        type="button"
-        aria-pressed={editor.view === 'shadowbox'}
-        disabled={!editor.project}
-        title="Split a photo into layers for a shadow box"
-        onclick={() => openShadowBox()}
-        data-testid="view-shadowbox"
-        class="nowrap"
-      >
-        Shadow Box
-      </button>
-    {/if}
     <button
       type="button"
       aria-pressed={editor.view === 'preview'}
@@ -284,10 +276,6 @@
 </header>
 
 <style>
-  .nowrap {
-    white-space: nowrap;
-  }
-
   .topbar {
     height: var(--ol-topbar-h);
     flex-shrink: 0;
