@@ -70,6 +70,14 @@
   const weakForTube = $derived(
     profiles.active.laserType === 'co2' && layer.power > 0 && layer.power < CO2_MIN_FIRING_PERCENT,
   );
+  /** Grayscale on a CO₂ tube: the light grays get less than the tube fires at (a depth map's shallow part). */
+  const lightGraysWeak = $derived(
+    profiles.active.laserType === 'co2' &&
+      layer.mode === 'image' &&
+      image.algorithm === 'grayscale' &&
+      layer.power >= CO2_MIN_FIRING_PERCENT &&
+      layer.minPower < CO2_MIN_FIRING_PERCENT,
+  );
 
   const MODE_HINTS: Record<LayerMode, string> = {
     line: 'Burns along the outlines: cuts and scores',
@@ -252,6 +260,12 @@
           step={1}
           onchange={(v, l) => set({ minPower: v }, l, 'minPower')}
         />
+        {#if lightGraysWeak}
+          <p class="tube-hint" data-testid="co2-min-power-hint">
+            CO₂ tubes rarely fire below {CO2_MIN_FIRING_PERCENT}%, so light grays may not burn. Set Min power
+            to {CO2_MIN_FIRING_PERCENT}%.
+          </p>
+        {/if}
         {#if !engraveInDesign}
           <NumberField
             label="Line density"

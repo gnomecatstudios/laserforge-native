@@ -25,9 +25,11 @@ export interface DepthPlaced {
 
 /**
  * A depth map's layer from `base` (a copy of the original's layer, with its own id and color):
- * Grayscale, neutral tone, burning. Speed, power and passes stay as they were.
+ * Grayscale, neutral tone, burning. Speed, power and passes stay as they were. Min power is raised
+ * to `minPower` (a CO₂ tube's firing point), never past the layer's power: below it the tube does
+ * not fire, and the shallow part of the relief would not burn at all.
  */
-export function depthLayer(base: Layer): Layer {
+export function depthLayer(base: Layer, minPower = 0): Layer {
   const { materialId: _material, ...rest } = base;
   return {
     ...rest,
@@ -35,6 +37,7 @@ export function depthLayer(base: Layer): Layer {
     mode: 'image',
     visible: true,
     output: true,
+    minPower: Math.min(base.power, Math.max(base.minPower, minPower)),
     image: {
       ...(base.image ?? DEFAULT_IMAGE_SETTINGS),
       algorithm: 'grayscale',
@@ -51,7 +54,8 @@ export function placeDepthMap(
   project: Project,
   imageId: Id,
   map: DepthOutput,
-  options: { keepOriginal: boolean },
+  /** `minPower`: the least power the map's layer burns with, percent (see `depthLayer`). */
+  options: { keepOriginal: boolean; minPower?: number },
   makeId: MakeId,
   /** A new layer like the original's (or a fresh image layer when it has none). */
   newLayer: (source: Layer | null) => Layer,
@@ -59,7 +63,7 @@ export function placeDepthMap(
   const image = project.objects.find((o): o is ImageObject => o.id === imageId && o.kind === 'image');
   if (!image) throw new Error('The image is no longer in the project.');
   const source = project.layers.find((l) => l.id === image.layerId) ?? null;
-  const layer = depthLayer(newLayer(source));
+  const layer = depthLayer(newLayer(source), options.minPower);
   const name = `${baseName(image.name)} depth`;
   const asset: Asset = {
     id: makeId(),

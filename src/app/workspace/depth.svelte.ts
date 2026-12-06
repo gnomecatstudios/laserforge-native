@@ -18,8 +18,10 @@ import { normalizeDepthMaterial, NO_DEPTH_MATERIAL, type DepthMaterial } from '$
 import { depthInWorker } from '../lib/cam-client';
 import { burnsThrough, deepestMm as deepestOf, depthLimit, maxDepthFor } from '../lib/depth-material';
 import { placeDepthMap, type DepthPlaced } from '../lib/depth-place';
+import { CO2_MIN_FIRING_PERCENT } from '../lib/units';
 import { editor } from '../state/editor.svelte';
 import { preferences } from '../state/preferences.svelte';
+import { profiles } from '../state/profiles.svelte';
 
 /** Beside the original: the depth map itself, or the relief it carves, lit. */
 export type DepthCompare = 'depth' | 'relief';
@@ -202,7 +204,11 @@ class DepthState {
           p,
           image.id,
           { width: result.width, height: result.height, png },
-          { keepOriginal: this.keepOriginal },
+          {
+            keepOriginal: this.keepOriginal,
+            // A CO₂ tube does not fire on the lightest grays unless they start at its firing point.
+            minPower: profiles.active.laserType === 'co2' ? CO2_MIN_FIRING_PERCENT : 0,
+          },
           makeId,
           (source) => (source?.mode === 'image' ? editor.layerLike(source) : editor.newImageLayer()),
         );

@@ -76,6 +76,34 @@ describe('depthLayer', () => {
       dpi: 318,
     });
   });
+
+  it('keeps min power without a floor', () => {
+    const base = { ...defaultLayer({ id: 'X', mode: 'image' }), power: 55, minPower: 0 };
+    expect(depthLayer(base).minPower).toBe(0);
+  });
+
+  it('raises min power to the floor, never lowering it or passing the power', () => {
+    const base = { ...defaultLayer({ id: 'X', mode: 'image' }), power: 55, minPower: 0 };
+    expect(depthLayer(base, 10).minPower).toBe(10);
+    expect(depthLayer({ ...base, minPower: 15 }, 10).minPower).toBe(15);
+    expect(depthLayer({ ...base, power: 8 }, 10).minPower).toBe(8);
+  });
+});
+
+describe('placeDepthMap min power', () => {
+  it('gives the depth layer the min power asked for (a CO₂ firing point)', () => {
+    const { makeId, newLayer } = tools();
+    const placed = placeDepthMap(setup(), 'img', map, { keepOriginal: true, minPower: 10 }, makeId, newLayer);
+    const layer = placed.project.layers.find((l) => l.id === placed.layerId);
+    expect(layer).toMatchObject({ name: DEPTH_LAYER_NAME, power: 70, minPower: 10 });
+  });
+
+  it('leaves min power alone when none is asked for', () => {
+    const { makeId, newLayer } = tools();
+    const placed = placeDepthMap(setup(), 'img', map, { keepOriginal: true }, makeId, newLayer);
+    const layer = placed.project.layers.find((l) => l.id === placed.layerId);
+    expect(layer?.minPower).toBe(defaultLayer({ id: 'Z', mode: 'image' }).minPower);
+  });
 });
 
 describe('placeDepthMap', () => {
