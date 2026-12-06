@@ -19,6 +19,7 @@ export default defineConfig({
         fonts: 'src/fonts/index.ts',
         shapes: 'src/shapes/index.ts',
         trace: 'src/trace/index.ts',
+        shadowbox: 'src/shadowbox/index.ts',
       },
       formats: ['es'],
     },

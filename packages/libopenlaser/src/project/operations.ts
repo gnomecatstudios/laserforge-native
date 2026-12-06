@@ -139,6 +139,9 @@ export function reorderObjects(project: Project, ids: ReadonlySet<Id>, where: 'f
 
 export function removeUnusedAssets(project: Project): Project {
   const used = new Set(project.objects.flatMap((o) => (o.kind === 'image' ? [o.assetId] : [])));
+  // A shadow box split keeps its photo, depth and hand edits, to be opened again.
+  const box = project.shadowBox;
+  if (box) for (const id of [box.photoAssetId, box.depthAssetId, box.mapsAssetId]) used.add(id);
   const ids = Object.keys(project.assets);
   if (ids.every((id) => used.has(id))) return project;
   const assets: Record<Id, Asset> = {};

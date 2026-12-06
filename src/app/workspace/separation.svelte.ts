@@ -278,8 +278,16 @@ export class Separation {
   }
 }
 
-/** The separation whose picks undo/redo act on: set while the Separate tab is open. */
-export const separationFocus = $state<{ current: Separation | null }>({ current: null });
+/** Edits that undo and redo step through before the project's: a Separation, or a shadow box split. */
+export interface UndoFocus {
+  undo(): boolean;
+  redo(): boolean;
+  readonly canUndo: boolean;
+  readonly canRedo: boolean;
+}
+
+/** What undo/redo act on first: set while Bitmap mode or the Shadow Box view is open. */
+export const separationFocus = $state<{ current: UndoFocus | null }>({ current: null });
 
 /** Undoes a pick change in the open Separate tab; false when there is none (undo the project). */
 export function undoPicks(): boolean {

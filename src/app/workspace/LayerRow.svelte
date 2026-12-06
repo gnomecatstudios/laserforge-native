@@ -71,6 +71,24 @@
     editor.commit((p) => updateLayer(p, id, change));
   }
 
+  /** A shadow box sheet shows its picture, so the sheets are told apart at a glance. */
+  const picture = $derived.by(() => {
+    const project = editor.project;
+    if (!project?.shadowBox?.pieces.some((p) => p.layerId === layer.id)) return null;
+    const image = objects.find((o) => o.kind === 'image');
+    return image?.kind === 'image' ? (project.assets[image.assetId]?.data ?? null) : null;
+  });
+  let pictureUrl = $state<string | null>(null);
+  $effect(() => {
+    if (!picture) return;
+    const url = URL.createObjectURL(picture);
+    pictureUrl = url;
+    return () => {
+      URL.revokeObjectURL(url);
+      if (pictureUrl === url) pictureUrl = null;
+    };
+  });
+
   /** Clicking a layer selects everything on it, so you see what it burns. */
   function selectLayer() {
     editor.select(objects.filter((o) => o.visible && !o.locked).map((o) => o.id));
@@ -132,6 +150,9 @@
       }}><ChevronRight size={14} /></button
     >
     <ColorSwatch color={layer.color} label={layer.name} onchange={(color) => patch({ color })} />
+    {#if pictureUrl}
+      <img class="thumb" src={pictureUrl} alt="" data-testid="layer-thumb" />
+    {/if}
     <div class="text">
       {#if renaming}
         <input
@@ -240,6 +261,15 @@
 </li>
 
 <style>
+  .thumb {
+    width: 30px;
+    height: 22px;
+    flex-shrink: 0;
+    object-fit: contain;
+    border-radius: 3px;
+    background: repeating-conic-gradient(#2a2c31 0 25%, #222428 0 50%) 0 0 / 6px 6px;
+  }
+
   .row {
     display: flex;
     flex-direction: column;

@@ -2,6 +2,7 @@
  * Domain model (SPEC §4). These types are the contract between the project, CAM and UI layers.
  * Change them only deliberately, with a migration and a docs/decisions.md entry.
  */
+import type { ShadowBoxRecord } from '../shadowbox/types';
 import type { Mat2D, PathData, Vec2 } from '../geometry/types';
 
 export type { Mat2D, PathData, Segment, Vec2 } from '../geometry/types';
@@ -30,6 +31,8 @@ export interface Project {
    * projects saved before it was recorded.
    */
   designCorner?: MachineProfile['originCorner'];
+  /** The shadow box split the project's sheet layers were made from (see `shadowbox`). */
+  shadowBox?: ShadowBoxRecord;
 }
 
 export type LayerMode = 'line' | 'fill' | 'image';

@@ -4,6 +4,7 @@
  */
 import type { Component } from 'svelte';
 import Globe from '@lucide/svelte/icons/globe';
+import GalleryHorizontalEnd from '@lucide/svelte/icons/gallery-horizontal-end';
 import WifiOff from '@lucide/svelte/icons/wifi-off';
 import Heart from '@lucide/svelte/icons/heart';
 import TriangleAlert from '@lucide/svelte/icons/triangle-alert';
@@ -188,6 +189,7 @@ export const TOUR_STEPS: TourStep[] = [
       { icon: WandSparkles, text: 'Trace logos and photos into clean vectors to cut or engrave' },
       { icon: Pipette, text: 'Separate colors onto their own layers, or erase a background' },
       { icon: Mountain, text: 'Depth maps carve photos and logos in 3D relief, with a lit preview' },
+      { icon: GalleryHorizontalEnd, text: 'Split a photo by depth into stacked sheets for a shadow box' },
       { icon: PenTool, text: 'Tag a photo as a reference and trace it by hand, node by node' },
     ],
     features: [
@@ -197,6 +199,7 @@ export const TOUR_STEPS: TourStep[] = [
       'image-trace',
       'color-separation',
       'depth-maps',
+      'shadow-box',
       'reference-images',
       'hand-tracing',
       'rotated-images',

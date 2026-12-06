@@ -4,7 +4,8 @@
  */
 import { errorMessage } from '$lib/ui/errors';
 import { toast } from '$lib/ui/toasts.svelte';
-import { importPhoto } from '../actions';
+import { importPhoto, offerShadowBox } from '../actions';
+import { editor } from '../state/editor.svelte';
 
 const HEADERS = { 'X-LaserForge-Capture': '1' };
 const INK_ONLY_KEY = 'laserforge.phone-capture.ink-only';
@@ -135,9 +136,15 @@ function poll(mine: number): void {
         await importPhoto(file, {
           inkOnly: phoneCapture.inkOnly,
           layer: layer === 'each' ? { kind: 'each' } : { kind: 'layer', id: layer },
+          offerSplit: false,
         });
         phoneCapture.received++;
-        toast.success(`Imported ${name} from your phone.`);
+        // The photo just added is the selected image: offer to split it for a shadow box.
+        const added = phoneCapture.inkOnly
+          ? undefined
+          : editor.project?.objects.find((o) => o.kind === 'image' && editor.selection.has(o.id));
+        if (added) offerShadowBox(`Imported ${name} from your phone.`, added.id);
+        else toast.success(`Imported ${name} from your phone.`);
       }
     } catch {
       /* Transient; try again on the next tick. */

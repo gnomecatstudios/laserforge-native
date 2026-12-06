@@ -647,3 +647,53 @@ is `cam/raster/depth.ts`; it runs on the preview worker.
   Preferences says so under the sound buttons.
 - **Notes in a cue never overlap**, so full-scale notes never add up past full scale and clip.
   Each note now ends where the next begins; the onsets, and so the rhythms, are unchanged.
+
+## Shadow Box layers
+
+The Shadow Box view splits one photo into stacked sheets for a layered shadow box: depth zones
+from a depth model, focal points picked by hand, one cut layer per sheet. The library half is
+`libopenlaser/shadowbox`; the view, session and workers are under `src/app/shadowbox`.
+
+- **A learned depth model, for this view only.** Splitting a scene into planes needs real depth,
+  which photo tones cannot give (a dark coat is not far away). The owner asked for Depth
+  Anything, so the Shadow Box runs Depth Anything V2 Small (8-bit, 27 MB) with
+  `onnxruntime-web` in a worker, one thread, on the CPU. Depth mode keeps its transparent
+  methods: "No learned depth estimation" still holds there.
+- **Downloaded once, never bundled.** The model is fetched on first use from a pinned Hugging Face
+  revision, checked against its SHA-256 and kept in Cache Storage (`laserforge-models-v1`), so it
+  works offline after that and portable packages stay small. "Load model file…" takes a copy
+  from disk; an unknown file is accepted as a custom model and forgotten if it fails to run.
+  Without a model the zones can be painted by hand, and depth can be added later.
+- **The ONNX Runtime wasm is cached on use, not precached.** It is 15 MB; precaching it would
+  make every install and update download it whether or not the Shadow Box is used.
+- **Work on a small copy, cut at full size.** Depth is estimated once per photo on a copy of at
+  most 1 MP (0.5 MP and a 364 px model input when `navigator.deviceMemory` is 2 GB or less, for
+  a Raspberry Pi), and cached in IndexedDB by content hash, model and size. Every tool and
+  preview works on that copy. Making layers rebuilds each sheet's material at full resolution
+  (up to 2400 px a side), snapping its edges to the photo, before tracing.
+- **Each pixel has exactly one owner.** A focal point's pixels leave their zone, so nothing is
+  cut twice. Brush and lasso edits are kept as maps (zone and focal point per pixel) next to
+  the depth; with none, a pixel's zone comes from depth and the cutoffs. Deleting a zone leaves
+  its area out; deleting a focal point gives its area back to the zones.
+- **Extra layers need approval.** Gaps in a zone's depth histogram are offered as suggested
+  splits. Nothing is added until Add layer is pressed, and No thanks is remembered.
+- **The wand is color and depth, no segmentation model.** It compares Oklab color and depth,
+  weighted by Depth, from the clicked pixel, contiguous by default, and fills holes in the
+  result. Shift adds and Alt subtracts, as do the lasso and brush.
+- **Exact sheets by default.** Each sheet holds only its own part. "Fill behind" makes each sheet
+  continue as plain material under the sheets in front, so no gaps show when they are spaced.
+- **Sheets are ordinary line layers.** One layer per sheet, named "3 · Deer", holding its frame,
+  alignment holes and traced outline, plus the sheet's picture as a reference image (never
+  burned). One shared low-power "Sheet numbers" layer runs first and engraves each number in
+  the bottom of the frame, spread out so stacked numbers do not overlap. Back panel and
+  spacers are layers too. The photo's image is replaced, in one undo step.
+- **The split is kept with the project** (`Project.shadowBox`): the photo, depth and edit maps as
+  PNG assets, the zones, focal points, stack, cut and box settings, and which layer each sheet
+  made. Reopening restores the split without running the model again. Making layers again keeps
+  each layer's power, speed and passes and where the box was moved to.
+- **Export goes through the normal job path.** One job per sheet, numbered back to front in a
+  ZIP, or every sheet (spacers counted) laid out on as few beds as they fit, turned 90° when
+  that fits more. Each job uses its own layer's settings and the selected machine's format.
+- **Undo inside the view.** While the Shadow Box view is open, undo and redo step through the
+  split (40 steps; slider drags and a run of key presses on a cutoff are one step each) before
+  the project's history.

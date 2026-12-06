@@ -62,6 +62,10 @@
     "./trace": {
       "types": "./dist/trace/index.d.ts",
       "import": "./dist/trace.js"
+    },
+    "./shadowbox": {
+      "types": "./dist/shadowbox/index.d.ts",
+      "import": "./dist/shadowbox.js"
     }
   },
   "files": [

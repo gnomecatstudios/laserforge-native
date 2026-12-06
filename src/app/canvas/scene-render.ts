@@ -147,7 +147,15 @@ export function drawObjects(
 ): void {
   const layers = new Map(project.layers.map((l) => [l.id, l]));
   const toScreen = bedToScreenMatrix(view, bed);
-  for (const object of drawOrder(project.objects)) {
+  const order = drawOrder(project.objects);
+  // Images stacked exactly on one another (a shadow box's sheet pictures) show one caption: the top one's.
+  const captionAt = new Map<string, string>();
+  for (const object of order) {
+    const layer = layers.get(object.layerId);
+    if (object.kind === 'image' && object.visible && layer?.visible)
+      captionAt.set(`${object.transform.join(' ')} ${object.width} ${object.height}`, object.id);
+  }
+  for (const object of order) {
     const layer = layers.get(object.layerId);
     if (!object.visible || !layer || !layer.visible || object.id === skip) continue;
     const ink = inkOn(layer.color, palette.bed);
@@ -165,7 +173,9 @@ export function drawObjects(
       ctx.lineWidth = layer.mode === 'line' ? 1.4 : 1;
       ctx.stroke(path);
     } else if (object.kind === 'image') {
-      drawImageObject(ctx, object, layer, toScreen, images(object, layer), palette);
+      const top =
+        captionAt.get(`${object.transform.join(' ')} ${object.width} ${object.height}`) === object.id;
+      drawImageObject(ctx, object, layer, toScreen, images(object, layer), palette, top);
     }
   }
 }
@@ -271,6 +281,7 @@ function drawImageObject(
   toScreen: Mat2D,
   look: ImageLook,
   palette: Palette,
+  captioned = true,
 ): void {
   // Bitmap rows run top-down; object space is Y-up with the image's top edge at y = height.
   const m = multiply(toScreen, multiply(object.transform, [1, 0, 0, -1, 0, object.height]));
@@ -302,6 +313,7 @@ function drawImageObject(
   ctx.stroke();
   ctx.setLineDash([]);
 
+  if (!captioned) return;
   const bottom = corners.reduce((a, b) => (b.y > a.y ? b : a));
   const left = Math.min(...corners.map((c) => c.x));
   ctx.font = '500 10px "Geist Mono", ui-monospace, monospace';

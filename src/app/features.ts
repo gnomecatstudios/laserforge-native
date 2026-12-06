@@ -39,6 +39,7 @@ export const NOTABLE_FEATURES = [
   'image-trace',
   'color-separation',
   'depth-maps',
+  'shadow-box',
   'reference-images',
   'hand-tracing',
   'shape-tools',

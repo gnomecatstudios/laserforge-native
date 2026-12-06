@@ -21,7 +21,7 @@ import type { Anchor, Asset, Id, Layer, LayerMode, Project, SceneObject } from '
 
 export type Tool = 'select' | 'node' | 'pen' | 'pan' | 'rect' | 'ellipse' | 'shape' | 'text' | 'measure';
 /** The workspace's views, in the order the top bar shows them. */
-export type ViewMode = 'design' | 'bitmap' | 'depth' | 'preview';
+export type ViewMode = 'design' | 'bitmap' | 'depth' | 'shadowbox' | 'preview';
 
 /** A G-code file opened in sender mode: it bypasses design and CAM. */
 export interface GcodeDocument {

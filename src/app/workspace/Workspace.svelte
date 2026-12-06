@@ -13,6 +13,7 @@
   import PreviewBar from './PreviewBar.svelte';
   import BitmapView from './BitmapView.svelte';
   import DepthView from './DepthView.svelte';
+  import ShadowBoxView from './ShadowBoxView.svelte';
   import LayersPanel from './LayersPanel.svelte';
   import LayoutPanel from './LayoutPanel.svelte';
   import PricingPanel from './PricingPanel.svelte';
@@ -100,6 +101,8 @@
         <ErrorBoundary name="Bitmap"><BitmapView /></ErrorBoundary>
       {:else if editor.project && editor.view === 'depth'}
         <ErrorBoundary name="Depth"><DepthView /></ErrorBoundary>
+      {:else if editor.project && editor.view === 'shadowbox'}
+        <ErrorBoundary name="Shadow box"><ShadowBoxView /></ErrorBoundary>
       {:else}
         <ErrorBoundary name="Canvas"><CanvasView /></ErrorBoundary>
       {/if}

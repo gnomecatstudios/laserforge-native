@@ -11,6 +11,7 @@
   import FileCode from '@lucide/svelte/icons/file-code';
   import { openPhoneCapture } from '../phone/phone-capture.svelte';
   import { openMaterialTest } from '../state/material-test.svelte';
+  import { openShadowBox } from '../shadowbox/actions.svelte';
   import Logo from '$lib/ui/Logo.svelte';
   import { formatCombo } from '../lib/keys';
   import { DRAWING_KEYS, UPDATE_KEYS } from '../shortcuts';
@@ -73,6 +74,12 @@
       run: () => void actions.importDrawing(),
     },
     { label: 'Scan art with phone…', run: () => void openPhoneCapture() },
+    {
+      label: 'Split photo for a shadow box…',
+      run: () => openShadowBox(),
+      projectOnly: true,
+      testid: 'menu-shadowbox',
+    },
     { label: 'Convert selected text to paths', run: convertSelectedText, projectOnly: true },
     {
       label: 'Material test grid…',
@@ -248,6 +255,19 @@
     >
       Depth
     </button>
+    {#if editor.view === 'shadowbox' || editor.project?.shadowBox}
+      <button
+        type="button"
+        aria-pressed={editor.view === 'shadowbox'}
+        disabled={!editor.project}
+        title="Split a photo into layers for a shadow box"
+        onclick={() => openShadowBox()}
+        data-testid="view-shadowbox"
+        class="nowrap"
+      >
+        Shadow Box
+      </button>
+    {/if}
     <button
       type="button"
       aria-pressed={editor.view === 'preview'}
@@ -264,6 +284,10 @@
 </header>
 
 <style>
+  .nowrap {
+    white-space: nowrap;
+  }
+
   .topbar {
     height: var(--ol-topbar-h);
     flex-shrink: 0;

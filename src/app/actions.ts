@@ -47,6 +47,7 @@ import { profiles } from './state/profiles.svelte';
 import { session } from './state/session.svelte';
 import { currentBed } from './state/work-area';
 import { ui } from './state/ui.svelte';
+import { openShadowBox } from './shadowbox/actions.svelte';
 
 function bedFrame() {
   return currentBed();
@@ -196,6 +197,8 @@ export interface ImportOptions {
   inkOnly?: boolean;
   /** Where images go. Unset, the import asks (see ImageLayerDialog). */
   layer?: ImageLayerChoice;
+  /** After one photo, offer to split it for a shadow box (default on; the phone offers its own). */
+  offerSplit?: boolean;
 }
 
 const ALL_KINDS: FileKindId[] = ['project', 'gcode', 'vector', 'image'];
@@ -258,11 +261,21 @@ async function importImages(files: File[], options: ImportOptions): Promise<void
       const id = await importImage(file, target);
       // Its own undo step after the import, so undo brings the full photo back.
       if (options.inkOnly) await keepOnlyInk(id);
+      else if (files.length === 1 && options.offerSplit !== false)
+        offerShadowBox(`Imported ${file.name}.`, id);
     } catch (error) {
       reportError(error, 'Import');
       toast.error(`Could not import ${file.name}: ${errorMessage(error)}`);
     }
   }
+}
+
+/** A toast offering to split a just-imported photo into shadow box layers. */
+export function offerShadowBox(message: string, imageId: Id): void {
+  toast.info(message, {
+    action: { label: 'Split for Shadow Box', run: () => openShadowBox(imageId) },
+    duration: 9000,
+  });
 }
 
 function ensureProject(nameHint: string): void {

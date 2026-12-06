@@ -58,9 +58,21 @@ export default defineConfig(({ mode }) => ({
       workbox: {
         // wasm: HarfBuzz, which shapes Bangla and other scripts for text outlines offline too.
         globPatterns: ['**/*.{js,css,html,svg,png,woff2,webmanifest,json,wasm}'],
+        // ONNX Runtime (15 MB) runs only the shadow box depth model: fetched the first time a photo
+        // is split, then kept below like the fonts.
+        globIgnores: ['**/ort-wasm*.wasm', '**/ort-wasm*.mjs'],
         maximumFileSizeToCacheInBytes: 6 * 1024 * 1024,
         // Fonts picked for text and their picker previews keep working offline once seen.
         runtimeCaching: [
+          {
+            urlPattern: /\/ort-wasm[^/]*\.(wasm|mjs)$/,
+            handler: 'CacheFirst',
+            options: {
+              cacheName: 'onnx-runtime',
+              expiration: { maxEntries: 4 },
+              cacheableResponse: { statuses: [0, 200] },
+            },
+          },
           {
             urlPattern: /^https:\/\/cdn\.jsdelivr\.net\/fontsource\//,
             handler: 'CacheFirst',
@@ -84,7 +96,8 @@ export default defineConfig(({ mode }) => ({
     }),
   ],
   // harfbuzzjs finds its .wasm next to itself (import.meta.url); pre-bundling would move it.
-  optimizeDeps: { exclude: ['harfbuzzjs'] },
+  // onnxruntime-web finds its .wasm the same way.
+  optimizeDeps: { exclude: ['harfbuzzjs', 'onnxruntime-web'] },
   worker: { format: 'es' },
   server: { port: PORT, strictPort: true },
   preview: { port: PORT, strictPort: true },
