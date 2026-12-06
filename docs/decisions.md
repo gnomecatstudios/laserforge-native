@@ -700,3 +700,24 @@ from a depth model, focal points picked by hand, one cut layer per sheet. The li
 - **Undo inside the view.** While the Shadow Box view is open, undo and redo step through the
   split (40 steps; slider drags and a run of key presses on a cutoff are one step each) before
   the project's history.
+
+## Editable Boolean parts
+
+- **The result keeps its operands** (`VectorObject.boolean`: operation and parts, transforms
+  relative to the result). `paths` is still the burned geometry and is recalculated from the parts
+  on every part edit, so CAM, export, hit-testing and rendering never see the parts. Optional
+  field, no migration.
+- **Shapes and text only.** An image operand clips pixels into a new asset, which can't be undone
+  part by part, so those results stay plain. Text parts keep their outlines, not their font.
+- **Parts mode is editor state, not a group.** Double-click opens it; the canvas box, handles,
+  drags, nudge, mirror and delete act on the picked parts. Esc, Done, another tool or view, or
+  selecting something else closes it. A result left empty is removed when it closes (undoable).
+- **Editing the outline another way drops the parts** (`dropStaleParts` in `Editor.commit`):
+  when `paths` changes without `boolean` changing (nodes, contour), the parts no longer match.
+
+## Relief depth limit
+
+- **`DepthSettings.maxDepth`** (1–100 %, default 100) raises the depth map's floor so black
+  becomes that share of full depth; the surface stays white. Styles keep the limit: it is about
+  the material, not the look. Optional "Full power burns" and "Material thickness" (session
+  only) show the limit in mm and warn when the deepest point comes within 10 % of the back.

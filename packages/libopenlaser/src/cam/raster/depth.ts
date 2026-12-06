@@ -54,6 +54,12 @@ export interface DepthSettings {
   gamma: number;
   /** Flat steps (terraces), surface and floor included. 0 or 1 keeps the relief smooth. */
   steps: number;
+  /**
+   * How deep the deepest point goes, 1..100 percent of full depth (black, the layer's full power).
+   * The whole relief is squeezed into that range, so a thin board is not burned through.
+   * Missing on settings saved before it was added: 100.
+   */
+  maxDepth?: number;
 }
 
 export type DepthPresetId = 'photo' | 'soft' | 'dome' | 'chisel' | 'terraced';
@@ -78,6 +84,7 @@ const PHOTO_RELIEF: DepthSettings = Object.freeze({
   smoothing: 0.2,
   gamma: 1,
   steps: 0,
+  maxDepth: 100,
 });
 
 export const DEFAULT_DEPTH_SETTINGS: Readonly<DepthSettings> = PHOTO_RELIEF;
@@ -214,6 +221,7 @@ export function normalizeDepthSettings(settings: Partial<DepthSettings>): DepthS
     smoothing: clamp(finite(s.smoothing, d.smoothing), 0, 50),
     gamma: clamp(finite(s.gamma, d.gamma), 0.1, 10),
     steps: Math.round(clamp(finite(s.steps, d.steps), 0, 256)),
+    maxDepth: clamp(finite(s.maxDepth ?? 100, 100), 1, 100),
   };
 }
 
@@ -286,11 +294,14 @@ export function depthMapFrom(input: DepthInput, options: Partial<DepthSettings>)
 
   const inverseGamma = 1 / settings.gamma;
   const steps = settings.steps >= 2 ? settings.steps - 1 : 0;
+  // The floor: 0 is full depth (black); a limit raises it, keeping the surface where it is.
+  const floor = 1 - (settings.maxDepth ?? 100) / 100;
   const levels = new Uint8ClampedArray(count);
   for (let i = 0; i < count; i++) {
     let h = clamp(heights[i], 0, 1);
     if (inverseGamma !== 1) h = Math.pow(h, inverseGamma);
     if (steps) h = Math.round(h * steps) / steps;
+    if (floor > 0) h = floor + h * (1 - floor);
     heights[i] = h;
     levels[i] = Math.round(h * 255);
   }

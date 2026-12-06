@@ -21,5 +21,6 @@ export * from './serialize';
 export * from './shapes';
 export * from './materials';
 export * from './boolean';
+export * from './live-boolean';
 
 export * from './groups';

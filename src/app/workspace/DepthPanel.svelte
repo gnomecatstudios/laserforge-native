@@ -257,6 +257,61 @@
         The map goes on its own layer, engraved in Grayscale: the laser's power follows the gray, so black
         burns deepest. More passes or a slower speed carve deeper.
       </p>
+      <NumberField
+        label="Depth limit"
+        hint="How deep the deepest point goes, as a share of full depth (black at the layer's full power). The whole relief is squeezed into it, so the material isn't burned through"
+        unit="%"
+        value={s.maxDepth ?? 100}
+        min={1}
+        max={100}
+        presets={[100, 75, 50, 25]}
+        presetLabel={(v) => (v === 100 ? 'No limit' : `${v}%`)}
+        onchange={(v) => set('maxDepth', v)}
+        testid="depth-max"
+      />
+      <LengthField
+        label="Full power burns"
+        hint="Optional: how deep black burns with this layer's power, speed and passes, measured on a scrap. Lets the limit read in mm"
+        value={depth.fullDepthMm}
+        min={0}
+        max={50}
+        step={0.1}
+        decimals={2}
+        showUnit
+        onchange={(v) => (depth.fullDepthMm = v)}
+        testid="depth-full"
+      />
+      {#if depth.deepestMm !== null}
+        <LengthField
+          label="Deepest point"
+          hint="The depth limit in mm, from Full power burns"
+          value={depth.deepestMm}
+          min={0}
+          max={depth.fullDepthMm}
+          step={0.1}
+          decimals={2}
+          showUnit
+          onchange={(v) => depth.setMaxDepthMm(v)}
+          testid="depth-max-mm"
+        />
+        <LengthField
+          label="Material thickness"
+          hint="Optional: warns when the relief would get close to the back"
+          value={depth.thicknessMm}
+          min={0}
+          max={200}
+          step={0.5}
+          decimals={2}
+          showUnit
+          onchange={(v) => (depth.thicknessMm = v)}
+          testid="depth-thickness"
+        />
+        {#if depth.throughRisk}
+          <p class="warn" role="alert" data-testid="depth-through">
+            The deepest point would come within a tenth of the material's thickness. Lower the depth limit.
+          </p>
+        {/if}
+      {/if}
       <Toggle
         label="Keep the original underneath"
         hint="Keeps the image, hidden, under the depth map, to make another map from later"
@@ -283,6 +338,12 @@
 </aside>
 
 <style>
+  .warn {
+    margin: 0;
+    font-size: 12px;
+    color: var(--ol-signal);
+  }
+
   .panel {
     width: 260px;
     flex-shrink: 0;
