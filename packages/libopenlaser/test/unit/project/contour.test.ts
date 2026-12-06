@@ -108,3 +108,56 @@ describe('contourPaths', () => {
     expect(b).toMatchObject({ minX: 0, minY: 0, maxX: 40, maxY: 20 });
   });
 });
+
+describe('contourPaths of pictures', () => {
+  const image: ImageObject = {
+    id: 'img',
+    kind: 'image',
+    layerId: 'l',
+    name: 'cut-out',
+    locked: false,
+    visible: true,
+    assetId: 'a',
+    width: 20,
+    height: 20,
+    transform: [1, 0, 0, 1, 100, 50],
+  };
+  // A diamond inside the picture's 20 mm frame, in its own space.
+  const diamond: PathData = {
+    closed: true,
+    start: { x: 10, y: 0 },
+    segments: [
+      { type: 'L', to: { x: 20, y: 10 } },
+      { type: 'L', to: { x: 10, y: 20 } },
+      { type: 'L', to: { x: 0, y: 10 } },
+    ],
+  };
+  const flat = { ...DEFAULT_CONTOUR, offset: 0, corners: 'miter' as const };
+
+  it('follows the opaque part of a picture when it is known', () => {
+    const out = contourPaths([image], flat, () => [diamond]);
+    expect(out).toHaveLength(1);
+    const points = [out[0]!.start, ...out[0]!.segments.map((s) => s.to)];
+    // On the bed: the diamond's corners, moved with the picture.
+    for (const corner of [
+      { x: 110, y: 50 },
+      { x: 120, y: 60 },
+      { x: 110, y: 70 },
+      { x: 100, y: 60 },
+    ])
+      expect(points.some((p) => Math.hypot(p.x - corner.x, p.y - corner.y) < 1e-6)).toBe(true);
+    expect(points).toHaveLength(4);
+  });
+
+  it('falls back to the frame when the picture is opaque or not read yet', () => {
+    for (const area of [undefined, () => null, () => undefined]) {
+      const out = contourPaths([image], flat, area);
+      const b = box(out);
+      expect([b.minX, b.minY, b.maxX, b.maxY]).toEqual([100, 50, 120, 70]);
+    }
+  });
+
+  it('outlines nothing for a picture with no opaque part', () => {
+    expect(contourPaths([image], flat, () => [])).toEqual([]);
+  });
+});

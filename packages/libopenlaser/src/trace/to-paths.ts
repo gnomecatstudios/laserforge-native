@@ -20,8 +20,11 @@ function edge(from: PathNode, to: PathNode, map: (v: Vec) => Vec2): Segment {
   return { type: 'C', c1: map(from.out ?? [from.x, from.y]), c2: map(to.in ?? [to.x, to.y]), to: end };
 }
 
-/** Closed paths end with an explicit segment back to `start`, matching project/shapes.ts. */
-function toPathData(sp: Subpath, map: (v: Vec) => Vec2): PathData {
+/**
+ * A traced subpath as PathData, its points taken through `map`. Closed paths end with an explicit
+ * segment back to `start`, matching project/shapes.ts.
+ */
+export function subpathToPathData(sp: Subpath, map: (v: Vec) => Vec2): PathData {
   const nodes = sp.nodes;
   const segments: Segment[] = [];
   for (let i = 1; i < nodes.length; i++) segments.push(edge(nodes[i - 1], nodes[i], map));
@@ -51,7 +54,7 @@ export function traceLayersToPaths(
   const map = ([x, y]: Vec): Vec2 => ({ x: x * sx, y: heightMm - y * sy });
   const out: TracedLayerPaths[] = [];
   for (const layer of result.layers) {
-    const paths = layer.subpaths.filter((sp) => sp.nodes.length > 0).map((sp) => toPathData(sp, map));
+    const paths = layer.subpaths.filter((sp) => sp.nodes.length > 0).map((sp) => subpathToPathData(sp, map));
     if (!paths.length) continue;
     out.push({ color: toHex(layer.color), rgb: { ...layer.color }, area: layer.area, paths });
   }

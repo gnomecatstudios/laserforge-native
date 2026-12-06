@@ -10,7 +10,13 @@ import { flattenPaths } from '../geometry/path';
 import { pointInPolygon } from '../geometry/polygon';
 import type { PathData, Vec2 } from '../geometry/types';
 import { textPlaceholderSize } from './outline';
-import type { SceneObject } from './types';
+import type { ImageObject, SceneObject } from './types';
+
+/**
+ * The opaque part of an image as closed paths in its object space (see `opaqueArea` in
+ * `libopenlaser/trace`), or null to use its frame: it is fully opaque, or not known yet.
+ */
+export type ImageArea = (image: ImageObject) => PathData[] | null | undefined;
 
 export interface ContourOptions {
   /** mm; positive grows outward, negative insets, 0 traces the merged edge. */
@@ -27,12 +33,20 @@ const TOLERANCE = 0.02;
 /** Rings smaller than this (mm²) are slivers from the boolean ops. */
 const MIN_AREA = 0.01;
 
-/** Bed-space outline of the objects, as closed paths. Empty when there is nothing to outline. */
-export function contourPaths(objects: readonly SceneObject[], options: ContourOptions): PathData[] {
+/**
+ * Bed-space outline of the objects, as closed paths. Empty when there is nothing to outline.
+ * An image follows its opaque part when `imageArea` gives it, so a cut-out or clipped picture is
+ * outlined by its shape; otherwise it is outlined by its frame.
+ */
+export function contourPaths(
+  objects: readonly SceneObject[],
+  options: ContourOptions,
+  imageArea?: ImageArea,
+): PathData[] {
   const regions: Vec2[][] = [];
   const lines: Vec2[][] = [];
   for (const object of objects) {
-    const { closed, open } = objectRings(object);
+    const { closed, open } = objectRings(object, imageArea);
     // Each object's own area by even-odd, so letter counters stay holes inside that object.
     if (closed.length) regions.push(...union(closed, 'evenodd'));
     lines.push(...open);
@@ -103,7 +117,14 @@ function convexHull(points: Vec2[]): Vec2[] {
   return [...half(sorted), ...half([...sorted].reverse())];
 }
 
-function objectRings(object: SceneObject): { closed: Vec2[][]; open: Vec2[][] } {
+function objectRings(object: SceneObject, imageArea?: ImageArea): { closed: Vec2[][]; open: Vec2[][] } {
+  const area = object.kind === 'image' ? imageArea?.(object) : null;
+  if (area) {
+    const closed = flattenPaths(area, object.transform, TOLERANCE)
+      .filter((line) => line.points.length >= 3)
+      .map((line) => line.points);
+    return { closed, open: [] };
+  }
   if (object.kind === 'image' || (object.kind === 'text' && object.paths.length === 0)) {
     const size = object.kind === 'image' ? object : textPlaceholderSize(object);
     const box = [

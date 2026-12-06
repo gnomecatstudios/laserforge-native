@@ -229,6 +229,22 @@ describe('depthMap from photo tones', () => {
     expect(at(map, 5, 20)).toBeLessThan(255);
     expect(map.alpha![20 * 40 + 5]).toBe(255);
   });
+
+  it('burns a cut-out photo only inside its shape, however far blur and smoothing spread', () => {
+    // A dark disc on transparency, as a photo clipped to a circle.
+    const disc = makeSource(80, 80, (x, y) =>
+      Math.hypot(x - 39.5, y - 39.5) < 25 ? [40, 40, 40, 255] : [0, 0, 0, 0],
+    );
+    for (const change of [{ detail: 0 }, { smoothing: 2 }, { carve: true }, { subject: 'dark' as const }]) {
+      const map = depthMap(disc, settings(change), size(80, 80));
+      for (let y = 0; y < 80; y++) {
+        for (let x = 0; x < 80; x++) {
+          if (Math.hypot(x - 39.5, y - 39.5) > 26) expect(map.alpha![y * 80 + x]).toBe(0);
+        }
+      }
+      expect(map.alpha![40 * 80 + 40]).toBe(255);
+    }
+  });
 });
 
 describe('depthMap from the shape', () => {

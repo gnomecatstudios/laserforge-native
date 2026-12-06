@@ -325,3 +325,95 @@ test('imported art keeps its proportions by default; drawn shapes stretch', asyn
   await lock.click();
   await expect(lock).toHaveAttribute('aria-pressed', 'false');
 });
+
+test('outlines a photo clipped to an ellipse, and its depth map, by their shape, not their frame', async ({
+  page,
+}) => {
+  await newProject(page);
+  await importFile(page, 'portrait.png');
+  await expect(page.getByTestId('image-inspector')).toBeVisible();
+  const field = (id: string) => page.getByTestId(id);
+  const value = async (id: string) => Number(await field(id).inputValue());
+  await expect.poll(() => value('sel-w')).toBeGreaterThan(0);
+  const frame = {
+    x: await value('sel-x'),
+    y: await value('sel-y'),
+    w: await value('sel-w'),
+    h: await value('sel-h'),
+  };
+
+  // An ellipse filling the photo's frame.
+  await page.getByTestId('tool-ellipse').click();
+  await dragOnCanvas(page, [0.1, 0.1], [0.2, 0.2]);
+  for (const [id, v] of [
+    ['sel-w', frame.w],
+    ['sel-h', frame.h],
+    ['sel-x', frame.x],
+    ['sel-y', frame.y],
+  ] as const) {
+    await expect(async () => {
+      await field(id).fill(String(v));
+      await field(id).press('Enter');
+      expect(await value(id)).toBeCloseTo(v, 2);
+    }).toPass({ timeout: 10_000 });
+  }
+  await page.getByTestId('tool-select').click();
+  // Select all keeps the stacking order, so the photo comes first and Intersect clips it.
+  await page.keyboard.press('ControlOrMeta+a');
+  await page.keyboard.press('ControlOrMeta+Shift+i');
+  await expect(page.getByTestId('status-bar')).toContainText('1 object', { timeout: 15_000 });
+  await expect(page.getByTestId('image-inspector')).toBeVisible();
+
+  /**
+   * Outlines the selection right on its edge, then reads the outline in the node editor: its node
+   * count, and how far it strays from an ellipse in its own bounds (x² + y² with both scaled to
+   * ±1 over the outline's width and height: 1 all round for an ellipse, up to 2 for a box).
+   */
+  async function outline(): Promise<{ nodes: number; roundness: { min: number; max: number } }> {
+    await page.keyboard.press('o');
+    const menu = page.getByTestId('outline-menu');
+    await menu.getByTestId('outline-offset').fill('0');
+    await menu.getByTestId('outline-offset').press('Enter');
+    await menu.getByTestId('outline-apply').click();
+    await expect(menu).toBeHidden();
+    await page.keyboard.press('n');
+    await expect(page.getByTestId('path-node').first()).toBeVisible();
+    const nodes = await page.getByTestId('path-node').count();
+    const roundness = await page.getByTestId('path-segment').evaluateAll((segments) => {
+      const points: { x: number; y: number }[] = [];
+      for (const segment of segments as SVGPathElement[]) {
+        const length = segment.getTotalLength();
+        for (let i = 0; i <= 8; i++) points.push(segment.getPointAtLength((length * i) / 8));
+      }
+      const xs = points.map((p) => p.x);
+      const ys = points.map((p) => p.y);
+      const [left, right, top, bottom] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
+      const r = points.map((p) => {
+        const x = (2 * (p.x - left)) / (right - left) - 1;
+        const y = (2 * (p.y - top)) / (bottom - top) - 1;
+        return x * x + y * y;
+      });
+      return { min: Math.min(...r), max: Math.max(...r) };
+    });
+    await page.keyboard.press('v');
+    return { nodes, roundness };
+  }
+
+  // A frame would be a four-node rectangle; the ellipse takes many, and is round all the way.
+  const clipped = await outline();
+  expect(clipped.nodes).toBeGreaterThan(12);
+  expect(clipped.roundness.min).toBeGreaterThan(0.9);
+  expect(clipped.roundness.max).toBeLessThan(1.1);
+
+  // The depth map of the clipped photo keeps its shape, and is outlined by it too.
+  await page.getByTestId('view-depth').click();
+  await expect(page.getByTestId('depth-apply')).toBeEnabled({ timeout: 15_000 });
+  await page.getByTestId('depth-apply').click();
+  await expect(page.getByTestId('view-design')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByTestId('image-inspector')).toContainText('depth');
+  // Light grays blurred past the edge used to burn, making the outline a rounded box.
+  const map = await outline();
+  expect(map.nodes).toBeGreaterThan(12);
+  expect(map.roundness.min).toBeGreaterThan(0.9);
+  expect(map.roundness.max).toBeLessThan(1.1);
+});

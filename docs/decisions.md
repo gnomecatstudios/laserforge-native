@@ -151,7 +151,8 @@ Append-only log of architecture and product decisions. Newest entries go at the 
 
 ## Outline tool
 
-- **One outline around the selection, always.** Each object's area is taken even-odd (as it burns), all objects are merged non-zero, then offset with Clipper2. Open lines join as strokes as wide as the offset; images and unloaded text count as their frame.
+- **One outline around the selection, always.** Each object's area is taken even-odd (as it burns), all objects are merged non-zero, then offset with Clipper2. Open lines join as strokes as wide as the offset; unloaded text counts as its frame.
+- **Pictures count by their opaque area.** A cut-out, a photo clipped by Intersect and a depth map made from one are outlined by their shape, not their rectangular frame. The picture's alpha is read at up to 1600 px on its long side, pixels at least half opaque are traced (`opaqueArea`: the pixel-crack tracer and the trace's curve fit, specks under 3 × 3 px dropped) and kept per picture and size. A fully opaque picture, or one that can't be read, counts as its frame, as before. Apply waits for the reading; the preview shows the frame until it is in.
 - **Separate parts are bridged.** When the offset leaves more than one outer edge, the outline is closed morphologically (grow, then shrink, round joins) with the smallest radius that leaves one edge, found by doubling and bisection, then eased ×3 so bridges are broad curves. Parts too far apart for that fall back to the convex hull. The outline never comes closer to any object than the offset.
 - **Defaults:** 3 mm, round corners, outer edge only (holes dropped: key-ring blanks and sticker cuts). Negative offsets inset.
 - **Result:** one vector object in bed coordinates on an "Outline" line layer, created when missing and reused after that. Preview is drawn dashed in the cut colour while the options are open.
@@ -542,8 +543,11 @@ is `cam/raster/depth.ts`; it runs on the preview worker.
 - **Millimetres, not pixels.** Slope width and smoothing are measured on the placed image, so the
   capped preview (1.2 MP) and the full-size map (up to 6 MP, at most 20 px/mm) look the same.
   The worker keeps the preview's gray working copy while only settings change.
-- **Transparent is white paper**, as everywhere in CAM. Surface pixels keep the source's alpha in
-  the PNG; anything that burns is opaque.
+- **Transparent is white paper**, as everywhere in CAM. A photo's map keeps the source's alpha in
+  the PNG everywhere, so a cut-out or clipped photo burns only inside its shape and outlines by it:
+  the broad-form blur and smoothing used to spread light grays past the edge, made opaque, which
+  burned a faint halo and turned the map's outline into a rounded box. A shape's map keeps the alpha
+  only where the surface is untouched; a background sunk to the floor burns, so it is opaque.
 - **Sub-pixel edges.** Shape distances follow Gustavson's anti-aliased distance transform: edge
   pixels' coverage and gradient place the edge within a pixel, seeding exact Felzenszwalb
   transforms (one through the pixels inside the edge, one outside) that track the nearest seed.

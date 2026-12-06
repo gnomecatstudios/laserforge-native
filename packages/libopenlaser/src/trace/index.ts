@@ -5,6 +5,7 @@ export * from './contour';
 export * from './curves';
 export * from './geom';
 export * from './oklab';
+export * from './opaque';
 export * from './presets';
 export * from './quantize';
 export * from './regions';

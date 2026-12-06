@@ -169,8 +169,10 @@ export interface DepthMap {
   /** Height per pixel, 0 (deepest) to 255 (untouched surface), row 0 at the top. */
   levels: Uint8ClampedArray;
   /**
-   * Coverage 0..255 per pixel, or null when the source is opaque. Pixels left at the surface keep
-   * the source's transparency; every pixel that burns is opaque.
+   * Coverage 0..255 per pixel, or null when the source is opaque. A photo's map keeps the source's
+   * transparency, so a cut-out burns only inside its shape, however far blur and smoothing spread.
+   * A shape's map keeps it only where the surface is left untouched: a background sunk to the
+   * floor burns, so it is opaque.
    */
   alpha: Uint8ClampedArray | null;
   /** Pixels per mm on the placed image. */
@@ -309,7 +311,10 @@ export function depthMapFrom(input: DepthInput, options: Partial<DepthSettings>)
   let alpha: Uint8ClampedArray | null = null;
   if (coverage) {
     alpha = new Uint8ClampedArray(count);
-    for (let i = 0; i < count; i++) alpha[i] = levels[i] === 255 ? Math.round(coverage[i] * 255) : 255;
+    const photo = settings.method === 'photo';
+    for (let i = 0; i < count; i++) {
+      alpha[i] = photo || levels[i] === 255 ? Math.round(coverage[i] * 255) : 255;
+    }
   }
   return { width, height, levels, alpha, pxPerMm, heights };
 }

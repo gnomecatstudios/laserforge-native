@@ -5,6 +5,7 @@
   import Toggle from '$lib/ui/Toggle.svelte';
   import { contourPaths } from 'libopenlaser/project';
   import { addOutline } from '../edit-actions';
+  import { imageAreas } from '../lib/image-area.svelte';
   import { formatCombo } from '../lib/keys';
   import { canvas } from '../state/canvas.svelte';
   import { editor } from '../state/editor.svelte';
@@ -16,12 +17,25 @@
   const selected = $derived(editor.project?.objects.filter((o) => editor.selection.has(o.id)) ?? []);
   const count = $derived(selected.length);
 
+  // Pictures with transparency are outlined by their opaque part: read it when the panel opens.
   $effect(() => {
-    canvas.outlinePreview = ui.outlineOpen && count > 0 ? contourPaths(selected, ui.outline) : null;
+    if (ui.outlineOpen && count > 0 && editor.project) void imageAreas.load(editor.project, selected);
+  });
+  const reading = $derived(ui.outlineOpen && !imageAreas.ready(selected));
+
+  $effect(() => {
+    canvas.outlinePreview =
+      ui.outlineOpen && count > 0 ? contourPaths(selected, ui.outline, imageAreas.area) : null;
   });
 
-  function apply() {
-    if (addOutline(ui.outline)) ui.outlineOpen = false;
+  let adding = $state(false);
+  async function apply() {
+    adding = true;
+    try {
+      if (await addOutline(ui.outline)) ui.outlineOpen = false;
+    } finally {
+      adding = false;
+    }
   }
 </script>
 
@@ -88,7 +102,8 @@
         <button
           type="button"
           class="btn start"
-          disabled={!canvas.outlinePreview?.length}
+          disabled={adding || reading || !canvas.outlinePreview?.length}
+          title={reading ? 'Reading the shape of the picture…' : undefined}
           onclick={apply}
           data-testid="outline-apply">Add outline</button
         >

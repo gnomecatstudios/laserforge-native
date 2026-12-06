@@ -15,6 +15,7 @@ import type { Asset, Id, Layer, SceneObject, VectorObject, ObjectGroup } from 'l
 import { toast } from '$lib/ui/toasts.svelte';
 import { editor } from './state/editor.svelte';
 import { boundsOf, selectedObjects } from './lib/selection';
+import { imageAreas } from './lib/image-area.svelte';
 import { deleteParts, mirrorParts, nudgeParts } from './parts-actions';
 
 /** Copied objects with their assets and layers, so a cut layer comes back with its settings. */
@@ -139,14 +140,22 @@ const OUTLINE_LAYER = 'Outline';
 
 /**
  * Outline tool: one closed line around the selection on the "Outline" cut layer (made when
- * missing), selected afterwards so it can be moved or deleted straight away.
+ * missing), selected afterwards so it can be moved or deleted straight away. A picture with
+ * transparency is outlined by its opaque part, so its alpha is read first.
  */
-export function addOutline(options: ContourOptions): boolean {
+export async function addOutline(options: ContourOptions): Promise<boolean> {
+  const before = editor.project;
+  if (!before || editor.selection.size === 0) return false;
+  await imageAreas.load(
+    before,
+    before.objects.filter((o) => editor.selection.has(o.id)),
+  );
   const project = editor.project;
   if (!project || editor.selection.size === 0) return false;
   const paths = contourPaths(
     project.objects.filter((o) => editor.selection.has(o.id)),
     options,
+    imageAreas.area,
   );
   if (paths.length === 0) {
     toast.warning('The offset leaves nothing to outline.');
