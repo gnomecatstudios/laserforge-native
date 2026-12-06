@@ -10,6 +10,7 @@ import { signedArea } from '../geometry/polygon';
 import { apply, IDENTITY } from '../geometry/mat2d';
 import type { PathData, Vec2 } from '../geometry/types';
 import type { ImageObject, Project, SceneObject, VectorObject } from './types';
+import { canKeepParts, toPart } from './live-boolean';
 
 export type BooleanOperation = 'union' | 'subtract' | 'intersect' | 'exclude';
 
@@ -178,6 +179,8 @@ export function booleanObjects(
         paths,
         transform: IDENTITY,
         shape: undefined,
+        // Shapes and text stay editable inside the result (see `live-boolean.ts`).
+        ...(canKeepParts(objects) ? { boolean: { operation, parts: objects.map((o) => toPart(o)) } } : {}),
       }
     : null;
   // Keep the result at the base's stacking position and retain all unrelated objects and assets.

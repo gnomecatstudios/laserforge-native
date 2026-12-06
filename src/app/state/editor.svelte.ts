@@ -2,7 +2,14 @@
  * Editor state: the open project, selection, tools and undo history. Every project mutation goes
  * through `commit`, which records an undo step and marks the document dirty.
  */
-import { groupLeaves, pruneGroups, syncGroupFrames, addNewObjectsToScope } from 'libopenlaser/project';
+import {
+  groupLeaves,
+  pruneGroups,
+  syncGroupFrames,
+  addNewObjectsToScope,
+  dropStaleParts,
+  hasParts,
+} from 'libopenlaser/project';
 import { syncLinkedText } from '../lib/linked-text';
 import type { MoveList } from 'libopenlaser/cam';
 import {
@@ -36,6 +43,12 @@ export class Editor {
   activeLayerId = $state<Id | null>(null);
   tool = $state<Tool>('select');
   groupScope = $state<Id | null>(null);
+  /**
+   * A Boolean result whose parts are open for editing (double-click it): the canvas shows its
+   * parts, and moves, turns and resizes `partSelection` instead of the whole result.
+   */
+  partsOf = $state<Id | null>(null);
+  partSelection = $state.raw<ReadonlySet<Id>>(new Set());
   /** Shape the Shapes tool draws. */
   shapeKind = $state('star');
   /** Reference point for the X/Y/W/H fields and scaling. */
@@ -86,8 +99,14 @@ export class Editor {
   commit(change: (project: Project) => Project, options: { coalesce?: string; record?: boolean } = {}): void {
     const current = this.project;
     if (!current) return;
-    const next = syncLinkedText(
-      syncGroupFrames(current, pruneGroups(addNewObjectsToScope(current, change(current), this.groupScope))),
+    const next = dropStaleParts(
+      current,
+      syncLinkedText(
+        syncGroupFrames(
+          current,
+          pruneGroups(addNewObjectsToScope(current, change(current), this.groupScope)),
+        ),
+      ),
     );
     if (next === current) return;
     // `record: false` is for derived data (text outlines) that follows an edit already on the stack.
@@ -126,6 +145,16 @@ export class Editor {
     const project = this.project;
     if (!project) return;
     if (this.groupScope && !project.groups?.some((g) => g.id === this.groupScope)) this.groupScope = null;
+    if (this.partsOf) {
+      const owner = project.objects.find((o) => o.id === this.partsOf);
+      if (!hasParts(owner)) this.exitParts();
+      else {
+        const ids = new Set(owner.boolean.parts.map((p) => p.id));
+        if ([...this.partSelection].some((id) => !ids.has(id)))
+          this.partSelection = new Set([...this.partSelection].filter((id) => ids.has(id)));
+        if (!this.selection.has(owner.id)) this.selection = new Set([owner.id]);
+      }
+    }
     if (this.selection.size) {
       const ids = new Set(project.objects.map((o) => o.id));
       const kept = [...this.selection].filter((id) => ids.has(id));
@@ -143,6 +172,7 @@ export class Editor {
     }
     this.project = project;
     this.groupScope = null;
+    this.exitParts();
     this.gcode = null;
     this.selection = new Set();
     this.activeLayerId = project.layers[0]?.id ?? null;
@@ -161,6 +191,7 @@ export class Editor {
 
   openGcode(doc: GcodeDocument): void {
     this.groupScope = null;
+    this.exitParts();
     this.project = null;
     this.gcode = doc;
     this.selection = new Set();
@@ -174,6 +205,7 @@ export class Editor {
 
   close(): void {
     this.groupScope = null;
+    this.exitParts();
     this.project = null;
     this.gcode = null;
     this.selection = new Set();
@@ -198,9 +230,13 @@ export class Editor {
   }
 
   select(ids: Iterable<Id>, mode: 'replace' | 'toggle' | 'add' = 'replace'): void {
+    const list = [...ids];
+    // Selecting anything but the result closes its parts.
+    if (this.partsOf && (mode !== 'replace' || list.length !== 1 || list[0] !== this.partsOf))
+      this.exitParts();
     const next = mode === 'replace' ? new Set<Id>() : new Set(this.selection);
     const expanded = new Set<Id>();
-    for (const id of ids) {
+    for (const id of list) {
       if (!this.inScope(id)) continue;
       const unit = this.scopeUnit(id);
       const leaves = this.project ? groupLeaves(this.project, unit) : [unit];
@@ -259,7 +295,33 @@ export class Editor {
   }
 
   clearSelection(): void {
+    this.exitParts();
     if (this.selection.size) this.selection = new Set();
+  }
+
+  /** Opens a Boolean result's parts for editing; false when it has none. */
+  enterParts(id: Id): boolean {
+    const owner = this.project?.objects.find((o) => o.id === id);
+    if (!hasParts(owner) || owner.locked) return false;
+    this.select([id]);
+    this.tool = 'select';
+    this.partsOf = id;
+    this.partSelection = new Set();
+    return true;
+  }
+
+  exitParts(): void {
+    if (this.partsOf) this.partsOf = null;
+    if (this.partSelection.size) this.partSelection = new Set();
+  }
+
+  selectParts(ids: Iterable<Id>, mode: 'replace' | 'toggle' = 'replace'): void {
+    const next = mode === 'replace' ? new Set<Id>() : new Set(this.partSelection);
+    for (const id of ids) {
+      if (mode === 'toggle' && next.has(id)) next.delete(id);
+      else next.add(id);
+    }
+    this.partSelection = next;
   }
 
   /**

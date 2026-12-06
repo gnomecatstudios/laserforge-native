@@ -15,6 +15,7 @@ import type { Asset, Id, Layer, SceneObject, VectorObject, ObjectGroup } from 'l
 import { toast } from '$lib/ui/toasts.svelte';
 import { editor } from './state/editor.svelte';
 import { boundsOf, selectedObjects } from './lib/selection';
+import { deleteParts, mirrorParts, nudgeParts } from './parts-actions';
 
 /** Copied objects with their assets and layers, so a cut layer comes back with its settings. */
 let clipboard: { objects: SceneObject[]; assets: Asset[]; layers: Layer[]; groups: ObjectGroup[] } | null =
@@ -43,6 +44,8 @@ export function copySelection(): void {
 }
 
 export function cutSelection(): void {
+  // Cut takes the whole result, never a part on its own.
+  editor.exitParts();
   copySelection();
   deleteSelection();
 }
@@ -91,6 +94,7 @@ export function duplicateSelection(): void {
 }
 
 export function deleteSelection(): void {
+  if (editor.partsOf) return deleteParts();
   if (!editor.project || editor.selection.size === 0) return;
   const ids = editor.selection;
   editor.commit((p) => removeObjects(p, ids));
@@ -105,6 +109,7 @@ export type MirrorAxis = 'horizontal' | 'vertical';
  * (a mirrored photo engraves mirrored, for glass or transfers). Locked objects stay as they are.
  */
 export function mirrorSelection(axis: MirrorAxis): void {
+  if (editor.partsOf) return mirrorParts(axis);
   const project = editor.project;
   if (!project || editor.selection.size === 0) return;
   const unlocked = selectedObjects(project, editor.selection).filter((o) => !o.locked);
@@ -124,6 +129,7 @@ export function mirrorSelection(axis: MirrorAxis): void {
 }
 
 export function nudge(dx: number, dy: number): void {
+  if (editor.partsOf) return nudgeParts(dx, dy);
   if (!editor.project || editor.selection.size === 0) return;
   const ids = editor.selection;
   editor.commit((p) => transformObjects(p, ids, translation(dx, dy)), { coalesce: 'nudge' });

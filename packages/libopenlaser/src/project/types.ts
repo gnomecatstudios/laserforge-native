@@ -130,6 +130,18 @@ export interface VectorObject extends BaseObject {
   shape?: ShapeSpec;
   /** Drawn on the bed with the rectangle or ellipse tool: free to stretch, unlike imported art. */
   drawn?: boolean;
+  /**
+   * Set on the result of a Boolean operation of shapes and text: the operands it was made from,
+   * so they can still be moved, turned and resized inside it (see `project/live-boolean.ts`).
+   * `paths` stays the burned geometry; it is recalculated whenever a part changes.
+   */
+  boolean?: BooleanParts;
+}
+
+export interface BooleanParts {
+  operation: 'union' | 'subtract' | 'intersect' | 'exclude';
+  /** In selection order (the first is the base). Transforms are relative to the result's. */
+  parts: VectorObject[];
 }
 
 /** A parametric shape from the shape library; `paths` is regenerated from it. */

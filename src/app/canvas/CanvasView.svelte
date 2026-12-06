@@ -1,5 +1,15 @@
 <script lang="ts">
-  import { groupLeaves, isReference } from 'libopenlaser/project';
+  import { groupLeaves, hasParts, isReference } from 'libopenlaser/project';
+  import type { BooleanOperation } from 'libopenlaser/project';
+  import {
+    commitPartTransforms,
+    leaveParts,
+    openParts,
+    partsOwner,
+    releaseOpenParts,
+    selectedParts,
+    setOperation,
+  } from '../parts-actions';
   import { currentBed } from '../state/work-area';
   import { onMount, untrack } from 'svelte';
   import Minus from '@lucide/svelte/icons/minus';
@@ -121,9 +131,21 @@
   let guides = $state.raw<Guide[]>([]);
 
   const designing = $derived(editor.view === 'design' && editor.project !== null && editor.gcode === null);
+  // With a Boolean's parts open, the picked parts are what the box, handles and drags act on.
   const selection = $derived(
-    editor.project && designing ? selectedObjects(editor.project, editor.selection) : [],
+    editor.project && designing
+      ? editor.partsOf
+        ? selectedParts()
+        : selectedObjects(editor.project, editor.selection)
+      : [],
   );
+  const parts = $derived(designing && editor.partsOf ? openParts() : []);
+  const OPERATIONS: { id: BooleanOperation; label: string }[] = [
+    { id: 'union', label: 'Union' },
+    { id: 'subtract', label: 'Subtract' },
+    { id: 'intersect', label: 'Intersect' },
+    { id: 'exclude', label: 'Exclude' },
+  ];
   const selectionBounds = $derived(boundsOf(selection));
   const sizeBox = $derived(
     selectionBounds ? selectionBox(bedRectToScreen(canvas.view, bed, selectionBounds)) : null,
@@ -145,7 +167,9 @@
     }
     if (Math.abs(value - old) < 1e-9) return;
     const matrix = resizeAbout(bounds, editor.anchor, { [axis]: value }, editor.keepAspect);
-    editor.commit((p) => transformObjects(p, editor.selection, matrix));
+    if (editor.partsOf)
+      commitPartTransforms(new Map(selection.map((o) => [o.id, multiply(matrix, o.transform)])));
+    else editor.commit((p) => transformObjects(p, editor.selection, matrix));
     editor.sealHistory();
   }
 
@@ -183,6 +207,8 @@
     void [
       editor.project,
       editor.selection,
+      editor.partsOf,
+      editor.partSelection,
       editor.view,
       editor.gcode,
       canvas.view,
@@ -269,6 +295,19 @@
       if (offset && (offset.x !== 0 || offset.y !== 0))
         drawJobGhost(ctx, project, offset, canvas.view, bed, palette);
       if (highlighted.size) drawObjectHighlight(ctx, project, highlighted, canvas.view, bed, palette);
+      if (parts.length) {
+        // The open Boolean's parts: dashed outlines, the picked ones solid.
+        ctx.save();
+        ctx.strokeStyle = palette.signal;
+        for (const part of parts) {
+          const picked = editor.partSelection.has(part.id);
+          ctx.setLineDash(picked ? [] : [5, 4]);
+          ctx.lineWidth = picked ? 1.6 : 1.1;
+          ctx.globalAlpha = picked ? 1 : 0.8;
+          ctx.stroke(screenPath(part, canvas.view, bed));
+        }
+        ctx.restore();
+      }
       if (selectionBounds && editor.tool !== 'node') {
         const box = selectionBox(bedRectToScreen(canvas.view, bed, selectionBounds));
         drawSelection(ctx, box, selectionHandles(), palette);
@@ -327,7 +366,9 @@
 
   /** Boxes a moved selection lines up with: the other visible objects and the bed. */
   function snapTargets(): Rect[] {
-    const others = (editor.project?.objects ?? []).filter((o) => o.visible && !editor.selection.has(o.id));
+    const others = editor.partsOf
+      ? openParts().filter((p) => !editor.partSelection.has(p.id))
+      : (editor.project?.objects ?? []).filter((o) => o.visible && !editor.selection.has(o.id));
     const boxes = others.flatMap((o) => boundsOf([o]) ?? []);
     return [...boxes, { minX: 0, minY: 0, maxX: bed.width, maxY: bed.height }];
   }
@@ -339,7 +380,8 @@
   function commitTransforms(source: Map<Id, Mat2D>, matrix: Mat2D) {
     const next = new Map<Id, Mat2D>();
     for (const [id, t] of source) next.set(id, multiply(matrix, t));
-    editor.commit((p) => setObjectTransforms(p, next), { coalesce: 'canvas-drag' });
+    if (editor.partsOf) commitPartTransforms(next, 'canvas-drag');
+    else editor.commit((p) => setObjectTransforms(p, next), { coalesce: 'canvas-drag' });
   }
 
   function onpointerdown(event: PointerEvent) {
@@ -441,6 +483,38 @@
         };
       }
       return;
+    }
+    if (editor.partsOf && editor.project && ctx) {
+      // Parts open: a click picks a part (Shift adds), a drag moves it. A click off the result
+      // and its parts closes them, and then works as usual.
+      const open = openParts();
+      const part = hitObject(ctx, { ...editor.project, objects: open }, canvas.view, bed, screen);
+      if (part) {
+        if (event.shiftKey) editor.selectParts([part.id], 'toggle');
+        else if (!editor.partSelection.has(part.id)) editor.selectParts([part.id]);
+        drag = {
+          kind: 'move',
+          start: bedPoint,
+          originals: originals(),
+          moved: false,
+          box: selectionBounds,
+          targets: snapTargets(),
+        };
+        return;
+      }
+      const owner = partsOwner();
+      const area = boundsOf(owner ? [owner, ...open] : open);
+      const inside =
+        area &&
+        bedPoint.x >= area.minX &&
+        bedPoint.x <= area.maxX &&
+        bedPoint.y >= area.minY &&
+        bedPoint.y <= area.maxY;
+      if (inside) {
+        editor.selectParts([]);
+        return;
+      }
+      leaveParts();
     }
     const hit = hitAt(screen);
     if (hit && !editor.inScope(hit.id)) {
@@ -635,6 +709,7 @@
     }
     // Only Select and Nodes open what was double-clicked; drawing tools keep drawing.
     if (editor.tool !== 'select' && editor.tool !== 'node') return;
+    if (editor.partsOf) return;
     const hit = hitAt(local(event));
     if (hit && !editor.inScope(hit.id)) {
       editor.exitGroup();
@@ -647,6 +722,8 @@
         return;
       }
     }
+    // A Boolean result opens its parts; the Nodes tool still edits its outline.
+    if (editor.tool === 'select' && hasParts(hit) && editor.enterParts(hit.id)) return;
     if (hit?.kind === 'vector' && !hit.locked) {
       editor.select([hit.id]);
       editor.tool = 'node';
@@ -767,6 +844,11 @@
     });
   });
 
+  // Another tool or view closes the parts.
+  $effect(() => {
+    if (editor.partsOf && (editor.tool !== 'select' || !designing)) untrack(() => leaveParts());
+  });
+
   $effect(() => {
     if (editor.project) images.prune(new Set(editor.project.objects.map((o) => o.id)));
   });
@@ -794,6 +876,32 @@
         >
       {/each}
     </nav>
+  {/if}
+  {#if editor.partsOf && designing}
+    {@const owner = partsOwner()}
+    {#if owner}
+      <nav class="parts-bar" aria-label="Boolean parts">
+        <span class="parts-title">Parts of {owner.name}</span>
+        <span class="parts-ops" role="group" aria-label="Operation">
+          {#each OPERATIONS as op (op.id)}
+            <button
+              type="button"
+              class="btn ghost"
+              class:active={owner.boolean.operation === op.id}
+              aria-pressed={owner.boolean.operation === op.id}
+              onclick={() => setOperation(op.id)}>{op.label}</button
+            >
+          {/each}
+        </span>
+        <button
+          type="button"
+          class="btn ghost"
+          title="Separate the parts back into their own shapes"
+          onclick={releaseOpenParts}>Release</button
+        >
+        <button type="button" class="btn" onclick={leaveParts}>Done</button>
+      </nav>
+    {/if}
   {/if}
   <CanvasContextMenu
     disabled={!designing}
@@ -887,6 +995,36 @@
 </div>
 
 <style>
+  .parts-bar {
+    position: absolute;
+    top: 8px;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 3;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    padding: 2px 4px;
+    background: var(--ol-bg);
+    border: 1px solid var(--ol-border);
+    width: max-content;
+    max-width: calc(100% - 16px);
+    flex-wrap: wrap;
+  }
+  .parts-title {
+    padding: 0 6px;
+    white-space: nowrap;
+  }
+  .parts-ops {
+    display: flex;
+    border-left: 1px solid var(--ol-border);
+    border-right: 1px solid var(--ol-border);
+    padding: 0 4px;
+  }
+  .parts-ops .active {
+    color: var(--ol-signal);
+    font-weight: 600;
+  }
   .group-breadcrumb {
     position: absolute;
     top: 8px;

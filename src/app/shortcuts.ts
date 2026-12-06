@@ -15,6 +15,7 @@ import { currentBed } from './state/work-area';
 import { ui } from './state/ui.svelte';
 import { redoPicks, undoPicks } from './workspace/separation.svelte';
 import { booleanSelection, booleanSelectionIssue } from './unite';
+import { leaveParts } from './parts-actions';
 import * as actions from './actions';
 import { checkForUpdates } from './updates/updates.svelte';
 
@@ -316,6 +317,12 @@ export const SHORTCUTS: Shortcut[] = [
     when: () =>
       !!editor.groupScope || editor.selection.size > 0 || canvas.measure !== null || editor.tool !== 'select',
     run: () => {
+      // First Esc drops the picked part, the next one closes the parts.
+      if (editor.partsOf) {
+        if (editor.partSelection.size) editor.selectParts([]);
+        else leaveParts();
+        return;
+      }
       if (editor.groupScope) {
         editor.exitGroup();
         return;

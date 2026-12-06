@@ -448,3 +448,23 @@ describe('shadeRelief', () => {
     );
   });
 });
+
+describe('depth limit', () => {
+  it('raises the floor so the deepest point is the chosen share of full depth', () => {
+    const source = square(40, 20);
+    const full = depthMap(source, settings({ detail: 100 }), size(40, 40));
+    const half = depthMap(source, settings({ detail: 100, maxDepth: 50 }), size(40, 40));
+    expect(Math.min(...full.levels)).toBe(0);
+    // The deepest gray is half way: half the layer's power, about half the depth.
+    expect(Math.min(...half.levels)).toBeGreaterThanOrEqual(127);
+    expect(Math.min(...half.levels)).toBeLessThanOrEqual(128);
+    // The surface stays at the surface.
+    expect(Math.max(...half.levels)).toBe(255);
+  });
+
+  it('is kept in range and defaults to no limit', () => {
+    expect(normalizeDepthSettings({}).maxDepth).toBe(100);
+    expect(normalizeDepthSettings({ maxDepth: 0 }).maxDepth).toBe(1);
+    expect(normalizeDepthSettings({ maxDepth: 500 }).maxDepth).toBe(100);
+  });
+});

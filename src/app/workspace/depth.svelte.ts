@@ -38,6 +38,30 @@ class DepthState {
   /** Keep the original, hidden, under the map; otherwise the map replaces it. */
   keepOriginal = $state(true);
   compare = $state<DepthCompare>('depth');
+  /**
+   * What the user measured, mm, 0 when unknown: how deep black (full power) burns with the depth
+   * layer's settings, and how thick the material is. With them the depth limit reads in mm and
+   * warns before the relief would go through.
+   */
+  fullDepthMm = $state(0);
+  thicknessMm = $state(0);
+
+  /** The deepest point, mm, when full depth is known. */
+  get deepestMm(): number | null {
+    return this.fullDepthMm > 0 ? (this.fullDepthMm * (this.settings.maxDepth ?? 100)) / 100 : null;
+  }
+
+  /** The relief would reach the back of the material (or within a tenth of it). */
+  get throughRisk(): boolean {
+    const deepest = this.deepestMm;
+    return deepest !== null && this.thicknessMm > 0 && deepest >= this.thicknessMm * 0.9;
+  }
+
+  /** Sets the depth limit in mm (needs full depth), as a share of full depth. */
+  setMaxDepthMm(mm: number): void {
+    if (this.fullDepthMm <= 0) return;
+    this.set('maxDepth', Math.max(1, Math.min(100, (mm / this.fullDepthMm) * 100)));
+  }
 
   /** The newest preview, for the image `previewAsset`. */
   preview = $state.raw<DepthResult | null>(null);
@@ -57,12 +81,13 @@ class DepthState {
 
   usePreset(id: DepthPresetId): void {
     this.preset = id;
-    this.settings = { ...depthPreset(id).settings };
+    // The depth limit is about the material, not the look: a style never lifts it.
+    this.settings = { ...depthPreset(id).settings, maxDepth: this.settings.maxDepth ?? 100 };
   }
 
   set<K extends keyof DepthSettings>(key: K, value: DepthSettings[K]): void {
     this.settings = { ...this.settings, [key]: value };
-    this.preset = null;
+    if (key !== 'maxDepth') this.preset = null;
   }
 
   /** Asks for a preview of `job` a moment after the last change. */
