@@ -9,7 +9,9 @@ import {
   type OutlinedObject,
 } from 'libopenlaser/project';
 import { inkOn } from './ink';
-import { bedToScreen, bedToScreenMatrix, niceStep, type BedFrame, type View } from './viewport';
+import { bedToScreen, bedToScreenMatrix, niceStep, screenToBed, type BedFrame, type View } from './viewport';
+import { majorGridStep } from './grid';
+import { DEFAULT_GRID_MM } from '$lib/storage/preferences';
 import { fromLength, type UnitSystem } from '../lib/units';
 
 export interface Palette {
@@ -84,6 +86,8 @@ export function drawBed(
   bed: BedFrame,
   palette: Palette,
   size: { width: number; height: number },
+  /** Grid spacing, mm: a line every `grid` mm from the origin, bolder every `majorGridStep`. */
+  grid = DEFAULT_GRID_MM,
 ): void {
   ctx.fillStyle = palette.bg;
   ctx.fillRect(0, 0, size.width, size.height);
@@ -96,15 +100,31 @@ export function drawBed(
   ctx.fillStyle = palette.bed;
   ctx.fillRect(x0, y0, w, h);
 
+  // Only the lines on screen: a fine grid on a large bed would otherwise be thousands of them.
+  const c0 = screenToBed(view, bed, { x: 0, y: 0 });
+  const c1 = screenToBed(view, bed, { x: size.width, y: size.height });
+  const shown: Rect = {
+    minX: Math.min(c0.x, c1.x),
+    minY: Math.min(c0.y, c1.y),
+    maxX: Math.max(c0.x, c1.x),
+    maxY: Math.max(c0.y, c1.y),
+  };
+  /** Grid lines inside the bed and on screen, by index so a step like 6.35 mm does not drift. */
+  const at = (step: number, length: number, from: number, to: number) => {
+    const out: number[] = [];
+    for (let i = Math.max(1, Math.ceil(from / step)); i * step < length && i * step <= to; i++)
+      out.push(i * step);
+    return out;
+  };
   const drawGrid = (step: number, color: string) => {
-    if (step * view.zoom < 6) return;
+    if (!(step > 0) || step * view.zoom < 6) return;
     ctx.beginPath();
-    for (let x = step; x < bed.width; x += step) {
+    for (const x of at(step, bed.width, shown.minX, shown.maxX)) {
       const sx = Math.round(bedToScreen(view, bed, { x, y: 0 }).x) + 0.5;
       ctx.moveTo(sx, y0);
       ctx.lineTo(sx, y0 + h);
     }
-    for (let y = step; y < bed.height; y += step) {
+    for (const y of at(step, bed.height, shown.minY, shown.maxY)) {
       const sy = Math.round(bedToScreen(view, bed, { x: 0, y }).y) + 0.5;
       ctx.moveTo(x0, sy);
       ctx.lineTo(x0 + w, sy);
@@ -113,8 +133,8 @@ export function drawBed(
     ctx.lineWidth = 1;
     ctx.stroke();
   };
-  drawGrid(10, palette.gridMinor);
-  drawGrid(50, palette.gridMajor);
+  drawGrid(grid, palette.gridMinor);
+  drawGrid(majorGridStep(grid), palette.gridMajor);
 
   ctx.strokeStyle = palette.border;
   ctx.lineWidth = 1;

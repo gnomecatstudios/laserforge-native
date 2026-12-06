@@ -58,6 +58,11 @@ export function lengthLabel(mm: number, system: UnitSystem, mmDecimals = 1): str
   return `${lengthNumber(mm, system, mmDecimals)} ${lengthUnit(system)}`;
 }
 
+/** A length with its unit and no trailing zeros: "10 mm", "0.5 mm", "0.25 in". */
+export function shortLength(mm: number, system: UnitSystem, mmDecimals = 2): string {
+  return `${Number(lengthNumber(mm, system, mmDecimals))} ${lengthUnit(system)}`;
+}
+
 /** A size with its unit: "120.0 × 45.5 mm" or "4.724 × 1.791 in". */
 export function sizeText(width: number, height: number, system: UnitSystem, mmDecimals = 1): string {
   return `${lengthNumber(width, system, mmDecimals)} × ${lengthNumber(height, system, mmDecimals)} ${lengthUnit(system)}`;

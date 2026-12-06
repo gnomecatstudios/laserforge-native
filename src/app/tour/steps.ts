@@ -33,6 +33,7 @@ import Spline from '@lucide/svelte/icons/spline';
 import PaintBucket from '@lucide/svelte/icons/paint-bucket';
 import Layers from '@lucide/svelte/icons/layers';
 import Grid3x3 from '@lucide/svelte/icons/grid-3x3';
+import Magnet from '@lucide/svelte/icons/magnet';
 import SunMedium from '@lucide/svelte/icons/sun-medium';
 import ArrowLeftRight from '@lucide/svelte/icons/arrow-left-right';
 import Square from '@lucide/svelte/icons/square';
@@ -251,7 +252,7 @@ export const TOUR_STEPS: TourStep[] = [
       { icon: Grid3x3, text: 'Smart Arrange and Auto Nest pack parts onto your material' },
       { icon: Square, text: 'Rectangle and ellipse tools' },
       { icon: Ruler, text: 'Measure any distance on the bed' },
-      { icon: AlignCenterVertical, text: 'Guides snap edges and centres to other objects; Alt moves freely' },
+      { icon: Magnet, text: 'Snap to other objects, or to a grid you size (G); Alt moves freely' },
       { icon: Move, text: 'X, Y, W, H and angle with a 9-point anchor. Drag a label to scrub.' },
       { icon: Ruler, text: 'Work in millimetres or inches, set in Preferences' },
       { icon: Undo2, text: 'Undo and redo for every change' },
@@ -270,6 +271,7 @@ export const TOUR_STEPS: TourStep[] = [
       'undo-redo',
       'bed-fit',
       'smart-guides',
+      'snap-to-grid',
       'groups',
       'arrange-nesting',
       'imperial-units',

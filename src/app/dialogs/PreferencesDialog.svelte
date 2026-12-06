@@ -2,7 +2,9 @@
   import Dialog from '$lib/ui/Dialog.svelte';
   import NumberField from '$lib/ui/NumberField.svelte';
   import Toggle from '$lib/ui/Toggle.svelte';
-  import type { ThemePreference, UnitSystem } from '$lib/storage/preferences';
+  import { MAX_GRID_MM, MIN_GRID_MM, type ThemePreference, type UnitSystem } from '$lib/storage/preferences';
+  import LengthField from '../lib/LengthField.svelte';
+  import { setGridSpacing, setSnapToGrid } from '../actions';
   import { playJobSound } from '../lib/job-sounds';
   import { preferences } from '../state/preferences.svelte';
   import { ui } from '../state/ui.svelte';
@@ -94,6 +96,29 @@
       {p.units === 'imperial' ? 'Inches and in/min (or in/s)' : 'Millimetres and mm/min (or mm/s)'} on screen. Projects
       and G-code always stay in millimetres, so files open the same either way.
     </p>
+
+    <h3>Grid</h3>
+    <Toggle
+      label="Snap to grid"
+      hint="Drawn points and dragged edges land on the grid; a dragged selection puts its anchor there. Hold Alt to place freely"
+      checked={p.snapToGrid}
+      onchange={(c) => setSnapToGrid(c)}
+      testid="prefs-snap-to-grid"
+    />
+    <LengthField
+      label="Grid spacing"
+      hint="Distance between the bed's grid lines, from the machine's origin"
+      decimals={2}
+      step={1}
+      min={MIN_GRID_MM}
+      max={MAX_GRID_MM}
+      value={p.gridSpacingMm}
+      presets={[1, 2, 5, 10, 25]}
+      imperialPresets={[0.0625, 0.125, 0.25, 0.5, 1]}
+      presetLabel={(v, unit) => `${v} ${unit}`}
+      onchange={(mm) => setGridSpacing(mm)}
+      testid="prefs-grid-spacing"
+    />
 
     <h3>Sounds</h3>
     <Toggle

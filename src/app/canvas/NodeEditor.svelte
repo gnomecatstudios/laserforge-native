@@ -7,6 +7,8 @@
   import { bedToScreen, screenToBed, type BedFrame } from './viewport';
   import { anchorPoint, insertNode, moveGroup, moveNode, pathNodes, type NodeRef } from './node-edit';
   import { editableVectors, nodeSelection } from '../state/nodes.svelte';
+  import { preferences } from '../state/preferences.svelte';
+  import { gridStep, snapPoint } from './grid';
   let { bed }: { bed: BedFrame } = $props();
   let host: HTMLDivElement;
   const objects = $derived(editableVectors(editor.project));
@@ -64,8 +66,12 @@
     const inverse = invert(drag.object.transform);
     if (!inverse) return;
     const r = host.getBoundingClientRect();
-    const pointer = screenToBed(canvas.view, bed, { x: event.clientX - r.left, y: event.clientY - r.top });
     const { object, node, group } = drag;
+    // With Snap to grid, a dragged node lands on the grid (Alt drags freely); curve handles stay free.
+    const pointer = snapPoint(
+      screenToBed(canvas.view, bed, { x: event.clientX - r.left, y: event.clientY - r.top }),
+      node.control ? 0 : gridStep(preferences.value, event),
+    );
     const anchor = anchorPoint(object.paths, node);
     if (group.length && anchor) {
       // The dragged anchor lands under the pointer; the rest of the group moves the same distance.
@@ -291,7 +297,8 @@
   }
   p {
     position: absolute;
-    max-width: calc(100% - 32px);
+    /* Clear of the grid and zoom controls in the bottom right corner. */
+    max-width: max(220px, calc(100% - 490px));
     bottom: 12px;
     left: 16px;
     color: var(--ol-text-dim);
