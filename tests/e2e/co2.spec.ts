@@ -170,6 +170,86 @@ test('a K40 Plus profile saved at 500 × 300 mm comes back to its 300 × 200 mm 
   await expect(dialog.getByLabel('Bed height', { exact: true })).toHaveValue('200');
 });
 
+/**
+ * Sets the K40+ profile's S scale in storage, as a version before Smoothieware's scale left it;
+ * `refix` also forgets that saved profiles were already moved to their machine's scale.
+ */
+async function storeK40PlusMaxS(page: Page, maxS: number, refix: boolean) {
+  await page.evaluate(
+    ({ maxS, refix }) =>
+      new Promise<void>((resolve, reject) => {
+        const open = indexedDB.open('openlaser');
+        open.onerror = () => reject(open.error);
+        open.onsuccess = () => {
+          const db = open.result;
+          const tx = db.transaction(['profiles', 'settings'], 'readwrite');
+          tx.oncomplete = () => {
+            db.close();
+            resolve();
+          };
+          tx.onerror = () => reject(tx.error);
+          if (refix) tx.objectStore('settings').delete('profilesSScaleFixed');
+          const profiles = tx.objectStore('profiles');
+          const all = profiles.getAll();
+          all.onsuccess = () => {
+            const k40 = (all.result as Array<{ name: string }>).find(
+              (p) => p.name === 'K40 Plus 45W (OMTech K40+)',
+            );
+            if (!k40) return reject(new Error('No K40+ profile'));
+            profiles.put({ ...k40, maxS });
+          };
+        };
+      }),
+    { maxS, refix },
+  );
+  // A reload reopens the project, or the start page when its autosave had not landed yet.
+  await page.reload();
+  const start = page.getByTestId('new-project');
+  await start.or(page.getByTestId('workspace')).first().waitFor();
+  if (await start.isVisible()) await start.click();
+  await expect(page.getByTestId('workspace')).toBeVisible();
+}
+
+async function k40PlusMaxS(page: Page) {
+  await openMachine(page);
+  await page.getByTestId('change-machine').click();
+  await page.getByRole('button', { name: 'Edit machine profiles' }).click();
+  const dialog = page.getByTestId('profiles-dialog');
+  await dialog.getByRole('button', { name: /K40 Plus 45W/ }).click();
+  const value = await dialog.getByLabel('Max S ($30)', { exact: true }).inputValue();
+  await page.keyboard.press('Escape');
+  await expect(dialog).toHaveCount(0);
+  return value;
+}
+
+test('a K40 Plus burns on Smoothieware’s S0 to S1 scale, older profiles included', async ({ page }) => {
+  await newProject(page);
+  await pickMachine(page, 'k40 plus', /Plus 45W/);
+  // Saved by an older version, on GRBL's 1000: whole numbers that Smoothieware reads as full power.
+  await storeK40PlusMaxS(page, 1000, true);
+  expect(await k40PlusMaxS(page)).toBe('1');
+
+  await closeMachineMenu(page);
+  await page.getByTestId('tool-rect').click();
+  await dragOnCanvas(page, [0.45, 0.45], [0.5, 0.5]);
+  const power = page.getByTestId('layer-power');
+  await power.fill('55');
+  await power.press('Enter');
+  const [download] = await Promise.all([
+    page.waitForEvent('download'),
+    page.getByTestId('export-gcode').click(),
+  ]);
+  const gcode = readFileSync((await download.path())!, 'utf8');
+  // 55 % is S0.55, and no S word goes past 1.
+  expect(gcode).toMatch(/ S0\.55$/m);
+  const powers = [...gcode.matchAll(/S([\d.]+)/g)].map((m) => Number(m[1]));
+  expect(Math.max(...powers)).toBe(0.55);
+
+  // Only once: a K40+ that reports GRBL's $30 = 1000 on connect keeps it.
+  await storeK40PlusMaxS(page, 1000, false);
+  expect(await k40PlusMaxS(page)).toBe('1000');
+});
+
 test('a G-code file that runs past the K40 Plus bed is refused', async ({ page }) => {
   await newProject(page);
   await pickMachine(page, 'k40 plus', /Plus 45W/);

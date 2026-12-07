@@ -11,7 +11,7 @@ import type { YAxisMapping } from '../../project/accessories';
 import type { Id } from '../../project/types';
 import { segmentPower } from '../toolpath';
 import type { GcodeOptions, Toolpath, LayerStart } from '../types';
-import { formatCoordinate, formatInteger, powerToS, userLines } from './format';
+import { formatCoordinate, formatInteger, formatS, powerToS, userLines } from './format';
 
 export const DEFAULT_GCODE_OPTIONS: GcodeOptions = { optimize: true, leadingZero: true, comments: false };
 
@@ -19,7 +19,7 @@ export const DEFAULT_GCODE_OPTIONS: GcodeOptions = { optimize: true, leadingZero
 export const MAX_LINE_LENGTH = 80;
 
 export interface EmitSettings {
-  /** Controller S value for 100% power ($30). */
+  /** Controller S value for 100% power: GRBL's $30, or 1 on Smoothieware (S words then get decimals). */
   maxS: number;
   header: string;
   footer: string;
@@ -105,6 +105,7 @@ class GcodeWriter {
   private readonly leadingZero: boolean;
   private readonly yLetter: 'Y' | 'A';
   private readonly yScale: number;
+  private readonly maxS: number;
 
   constructor(settings: EmitSettings, mode: 'M3' | 'M4' = 'M4') {
     this.mode = mode;
@@ -114,6 +115,7 @@ class GcodeWriter {
     this.posY = settings.start.y;
     this.yLetter = settings.yAxis?.letter ?? 'Y';
     this.yScale = settings.yAxis?.scale ?? 1;
+    this.maxS = settings.maxS;
   }
 
   raw(...lines: string[]): void {
@@ -160,7 +162,7 @@ class GcodeWriter {
     if (full || fy !== this.y) words.push(`${this.yLetter}${fy}`);
     if (motion === 'G1') {
       const ff = formatInteger(feed);
-      const fs = formatInteger(s);
+      const fs = formatS(s, this.maxS);
       if (full || ff !== this.f) words.push(`F${ff}`);
       if (full || fs !== this.s) words.push(`S${fs}`);
       this.f = ff;

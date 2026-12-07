@@ -256,7 +256,7 @@
           {#if grbl}
             <NumberField
               label="Max S ($30)"
-              hint="The S value that means 100% power. Read from the machine's $30 on connect"
+              hint="The S value that means 100% power. GRBL boards report it ($30) on connect. Smoothieware boards, such as the OMTech K40+, use 1"
               value={selected.maxS}
               min={1}
               max={100000}

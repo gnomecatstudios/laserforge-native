@@ -278,7 +278,10 @@ export interface MachineProfile {
   /** Where machine 0,0 is, for display mapping. */
   originCorner: 'bl' | 'tl' | 'tr' | 'br';
   baudRate: number;
-  /** Read from $30 when connected, editable. */
+  /**
+   * The S value that means 100% power. GRBL: read from $30 when connected, editable. Smoothieware
+   * reads S0 to S1.0: 1, and S words get decimals (see `power-scale`).
+   */
   maxS: number;
   /** Warn if $32 != 1. */
   laserModeRequired: boolean;

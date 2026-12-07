@@ -1,7 +1,10 @@
 /** Machine profiles, persisted in IndexedDB. One profile is active at a time. */
-import { defaultMachineProfile, holdToFixedBed } from 'libopenlaser/project';
+import { defaultMachineProfile, holdToFixedBed, presetSScaleFor } from 'libopenlaser/project';
 import type { Id, MachineProfile } from 'libopenlaser/project';
 import { deleteProfile, getSetting, listProfiles, saveProfile, setSetting } from '$lib/storage/db';
+
+/** Set once saved profiles have taken their Smoothieware machine's S scale (`presetSScaleFor`). */
+const S_SCALE_FIX_KEY = 'profilesSScaleFixed';
 
 class Profiles {
   list = $state.raw<MachineProfile[]>([]);
@@ -24,6 +27,21 @@ class Profiles {
         return held;
       }),
     );
+    // Once: a K40+ profile saved while its preset still had GRBL's S scale (1000) takes
+    // Smoothieware's 1, or every grayscale level burns at full power. Only once, so a K40+ fitted
+    // with a GRBL board keeps the $30 it reports on connect.
+    if (!(await getSetting<boolean>(S_SCALE_FIX_KEY))) {
+      list = await Promise.all(
+        list.map(async (p) => {
+          const maxS = presetSScaleFor(p);
+          if (maxS === null) return p;
+          const fixed = { ...p, maxS };
+          await saveProfile(fixed);
+          return fixed;
+        }),
+      );
+      await setSetting(S_SCALE_FIX_KEY, true);
+    }
     if (list.length === 0) {
       const profile = defaultMachineProfile();
       await saveProfile(profile);

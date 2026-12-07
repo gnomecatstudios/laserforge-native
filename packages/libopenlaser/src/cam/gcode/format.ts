@@ -9,17 +9,13 @@ export function formatCoordinate(value: number, leadingZero = true): string {
   return text;
 }
 
-/** S and F words are whole numbers. */
+/** F words are whole numbers. S words are too on most controllers: see `formatS`. */
 export function formatInteger(value: number): string {
   const rounded = Math.round(value);
   return rounded === 0 ? '0' : String(rounded);
 }
 
-/** Laser power percent to the controller's S range: round(percent / 100 × maxS), clamped to 0–100%. */
-export function powerToS(percent: number, maxS: number): number {
-  const clamped = Math.min(100, Math.max(0, percent));
-  return Math.round((clamped / 100) * maxS);
-}
+export { formatS, powerToS } from '../../project/power-scale';
 
 /** User header/footer text to G-code lines: trimmed, blank lines dropped. */
 export function userLines(text: string): string[] {
