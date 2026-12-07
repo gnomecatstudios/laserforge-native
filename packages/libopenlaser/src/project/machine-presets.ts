@@ -9,8 +9,11 @@
  * CO₂ machines on Ruida controllers (home at the top right) run exported .rd files; sizes from the
  * makers' spec pages (Thunder Laser, Aeon, OMTech), checked 2026-10. A K40 with a GRBL board
  * connects like any GRBL laser. The OMTech K40+ (300 × 200 mm, 45 W, from OMTech's manual and
- * listing, 2026-11, checked again 2026-12) ships a Cortex-M3 board rather than a Ruida, so it is
- * listed as GRBL too. Its bed is fixed (see `fixedBed`).
+ * listing, 2026-11, checked again 2026-12) ships a Cortex-M3 board rather than a Ruida, and K40+
+ * owners report it running Smoothieware (LightBurn forum, 2026-12). It takes the same G-code as
+ * GRBL, but reads power as S0 to S1.0, so the preset's S scale is 1: on GRBL's 1000, every
+ * grayscale level would burn at full power. A K40+ fitted with a GRBL board reports its own $30 on
+ * connect, which replaces it. Its bed is fixed (see `fixedBed`).
  *
  * LaserPecker LP2 and LP3 speak their own protocol over Bluetooth or USB (460800 baud) and work from
  * the top-left corner. LP2: 100 × 100 mm, slide 100 × 300, rotary up to 628 mm around. LP3:
@@ -41,6 +44,7 @@ export interface MachinePreset {
   /** The profile default unless set. */
   baudRate?: number;
   speedUnit?: MachineProfile['speedUnit'];
+  /** The S value that means 100% power, unless GRBL's 1000: 255, or 1 for Smoothieware. */
   maxS?: number;
   laserSources?: LaserSource[];
   accessories?: MachineAccessory[];
@@ -160,6 +164,8 @@ export const MACHINE_PRESETS: readonly MachinePreset[] = [
     bedHeight: 200,
     originCorner: 'tl',
     laserType: 'co2',
+    // Smoothieware: S0 to S1.0.
+    maxS: 1,
     fixedBed: true,
   },
   ruida('Thunder Laser', 'Nova 24', 600, 400),
@@ -268,6 +274,25 @@ export function holdToFixedBed<P extends Pick<MachineProfile, 'name' | 'bedWidth
     bedWidth: Math.min(profile.bedWidth, fixed.width),
     bedHeight: Math.min(profile.bedHeight, fixed.height),
   };
+}
+
+/** GRBL's S scale ($30), every profile's default. */
+const GRBL_MAX_S = 1000;
+
+/**
+ * The S scale of a profile's Smoothieware machine (a scale under 100, such as the K40+'s 1) when the
+ * profile names it but is still on GRBL's 1000, as profiles saved before its preset set the scale
+ * are; null for any other profile, a renamed one included.
+ */
+export function presetSScaleFor(
+  profile: Pick<MachineProfile, 'name' | 'maxS'>,
+  presets: readonly MachinePreset[] = MACHINE_PRESETS,
+): number | null {
+  if (profile.maxS !== GRBL_MAX_S) return null;
+  const preset = presets.find(
+    (p) => p.maxS !== undefined && p.maxS < 100 && machinePresetName(p) === profile.name,
+  );
+  return preset?.maxS ?? null;
 }
 
 /** Optical watts from a model name with one rating ("S30 Pro (10W)"); none for "10W / 20W". */

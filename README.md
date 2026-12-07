@@ -107,7 +107,7 @@ Laser Forge designs, previews and runs jobs on GRBL laser engravers and cutters.
 - **Run jobs** with framing (once or looping, laser off or at low power), a visual pre-flight check, homing before and after each job (and after a stopped frame) on machines with limit switches, pause, resume, live speed and power overrides, and a Stop button that is always on screen (Esc works too).
 - **Machine control**: jog pad, homing, set origin, alarm help, an always-visible console of every line sent and received, and a `$$` settings editor with backup and restore.
 - **70+ machine presets** from Ortur, Sculpfun, Atomstack, Two Trees, Creality and more, with automatic detection when you connect.
-- **CO₂ lasers**: tubes on GRBL boards connect over USB at constant power; Ruida machines (Thunder, Aeon, OMTech and others) get `.rd` job files to run from a USB stick.
+- **CO₂ lasers**: tubes on GRBL boards connect over USB at constant power; Ruida machines (Thunder, Aeon, OMTech and others) get `.rd` job files to run from a USB stick. The OMTech K40+ gets G-code on Smoothieware's S0 to S1 power scale, so grayscale and depth maps keep their grays.
 - **LaserPecker engravers** over Bluetooth straight from the browser, or USB. See [LaserPecker](#laserpecker).
 - **Rotary, slide and two-laser setups** live in the machine profile: pick the rotary in the Machine panel and the work area, axis scaling and mode switch follow; each layer can pick its laser.
 - **Send G-code files** straight to the machine.

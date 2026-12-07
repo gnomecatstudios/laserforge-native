@@ -1,4 +1,5 @@
 import type { Rect, Vec2 } from '../../geometry/types';
+import { formatS, powerToS } from '../../project/power-scale';
 import type { MachineProfile } from '../../project/types';
 import { formatNumber } from '../grbl/gcode-format';
 
@@ -39,11 +40,11 @@ export function buildOutlineFrameGcode(
   const scale = yAxis?.scale ?? 1;
   const at = (p: Vec2) => `X${formatNumber(p.x)} ${Y}${formatNumber(p.y * scale)}`;
   const percent = Math.min(MAX_FRAME_POWER_PERCENT, Math.max(0, profile.framePowerPercent));
-  const power = Math.round((percent / 100) * profile.maxS);
+  const power = powerToS(percent, profile.maxS);
   const feed = formatNumber(Math.max(1, profile.frameSpeed), 0);
 
   const lines = ['G90', 'G21', 'M5 S0', `G0 ${at(ring[0])}`];
-  if (power > 0) lines.push(`M3 S${power}`);
+  if (power > 0) lines.push(`M3 S${formatS(power, profile.maxS)}`);
   const s = power > 0 ? '' : ' S0';
   const path = [...ring.slice(1), ring[0]];
   path.forEach((p, i) => lines.push(i === 0 ? `G1 ${at(p)} F${feed}${s}` : `G1 ${at(p)}`));

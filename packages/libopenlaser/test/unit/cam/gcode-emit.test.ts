@@ -152,6 +152,26 @@ describe('emitGcode', () => {
     expect(moves[1]).toMatchObject({ x0: 1, x1: 2, rapid: false, feed: 600, s: 100 });
   });
 
+  it('writes power in decimals on Smoothieware’s 0 to 1 scale', () => {
+    // A grayscale row: the power changes along it, as a depth map's does.
+    const row: Toolpath = {
+      ...square,
+      runs: [{ points: [0, 0, 1, 0, 2, 0, 3, 0, 4, 0], power: [5.5, 21.57, 55, 100] }],
+    };
+    const { lines, moves } = emitGcode([row], settings({ maxS: 1 }));
+    expect(lines.slice(3)).toEqual([
+      'G0 X0 Y0',
+      'G1 X1 F600 S0.055',
+      'X2 S0.216',
+      'X3 S0.55',
+      'X4 S1',
+      'M5 S0',
+    ]);
+    expect(moves.filter((m) => !m.rapid).map((m) => m.s)).toEqual([0.055, 0.216, 0.55, 1]);
+    // GRBL's scale is unchanged: whole numbers.
+    expect(emitGcode([row], settings()).lines.slice(4, 6)).toEqual(['G1 X1 F600 S55', 'X2 S216']);
+  });
+
   it('keeps every line under 80 characters for extreme coordinates', () => {
     const big: Toolpath = {
       ...square,

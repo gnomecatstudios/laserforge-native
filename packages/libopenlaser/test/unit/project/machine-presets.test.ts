@@ -7,6 +7,7 @@ import {
   MACHINE_PRESETS,
   machinePresetName,
   presetProfileFields,
+  presetSScaleFor,
   searchPresets,
 } from 'libopenlaser/project/machine-presets';
 
@@ -77,10 +78,11 @@ describe('machine presets', () => {
     });
   });
 
-  it('lists the K40+ as a 45 W GRBL CO₂ machine homed top left', () => {
+  it('lists the K40+ as a 45 W CO₂ machine homed top left, on Smoothieware’s S0 to S1 scale', () => {
     const [k40plus] = searchPresets('k40 plus');
     expect(presetProfileFields(k40plus!)).toMatchObject({
       name: 'K40 Plus 45W (OMTech K40+)',
+      maxS: 1,
       bedWidth: 300,
       bedHeight: 200,
       originCorner: 'tl',
@@ -114,6 +116,18 @@ describe('machine presets', () => {
     expect(holdToFixedBed(k40)).toBe(k40);
     const renamed = { name: 'My modded K40+', bedWidth: 500, bedHeight: 300 };
     expect(holdToFixedBed(renamed)).toBe(renamed);
+  });
+
+  it('moves a K40+ profile saved on GRBL’s S scale to Smoothieware’s, and nothing else', () => {
+    const name = 'K40 Plus 45W (OMTech K40+)';
+    expect(presetSScaleFor({ name, maxS: 1000 })).toBe(1);
+    // Already on 1, or a scale someone set on purpose: left alone.
+    expect(presetSScaleFor({ name, maxS: 1 })).toBeNull();
+    expect(presetSScaleFor({ name, maxS: 255 })).toBeNull();
+    // Other machines, 255-scale presets and a renamed K40+ keep their scale.
+    expect(presetSScaleFor({ name: 'K40 CO₂ with GRBL board', maxS: 1000 })).toBeNull();
+    expect(presetSScaleFor({ name: 'LaserPecker LP4', maxS: 1000 })).toBeNull();
+    expect(presetSScaleFor({ name: 'My modded K40+', maxS: 1000 })).toBeNull();
   });
 
   it('sets LaserPeckers up for their own protocol at 460800 baud, homed top left', () => {

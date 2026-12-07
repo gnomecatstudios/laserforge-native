@@ -36,6 +36,13 @@ describe('framing through the JobRunner', () => {
     expect(await frame).toBe('aborted');
   });
 
+  it('fires at frame power on Smoothieware’s 0 to 1 scale', () => {
+    expect(buildFrameGcode(bounds, testProfile({ framePowerPercent: 50, maxS: 1 }))).toContain('M3 S0.05');
+    expect(buildFrameGcode(bounds, testProfile({ framePowerPercent: 1, maxS: 1 }))).toContain('M3 S0.01');
+    // Off stays off: no M3 at all.
+    expect(buildFrameGcode(bounds, testProfile({ maxS: 1 })).some((l) => l.startsWith('M3'))).toBe(false);
+  });
+
   it('traces an outline through every corner and back to the start', async () => {
     const rig = await createRig();
     const ring = [
