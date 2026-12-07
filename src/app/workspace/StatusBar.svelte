@@ -10,6 +10,8 @@
 
   const objects = $derived(editor.project?.objects.length ?? 0);
   const laserMode = $derived(machine.state.settings[32]);
+  /** Where a click lands: on the grid while drawing with Snap to grid on. */
+  const pointer = $derived(canvas.snapCursor ?? canvas.cursor);
 </script>
 
 <div class="status" data-testid="status-bar">
@@ -20,9 +22,9 @@
         · {editor.selection.size} selected{/if}</span
     >
   {/if}
-  {#if canvas.cursor}
+  {#if pointer}
     <span class="mono"
-      >Cursor {lengthNumber(canvas.cursor.x, system)}, {lengthNumber(canvas.cursor.y, system)}
+      >Cursor {lengthNumber(pointer.x, system)}, {lengthNumber(pointer.y, system)}
       {lengthUnit(system)}</span
     >
   {/if}

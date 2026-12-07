@@ -1,8 +1,12 @@
 /**
  * Smart guides: while a selection is dragged, its edges and centre snap to those of the other
- * objects and of the bed, and a guide line shows what it lines up with. Bed coordinates, mm.
+ * objects and of the bed, and a guide line shows what it lines up with. With Snap to grid on, the
+ * selection's anchor lands on the grid instead. Bed coordinates, mm.
  */
 import type { Rect } from 'libopenlaser/geometry';
+import type { Anchor } from 'libopenlaser/project';
+import { anchorOf } from '../lib/selection';
+import { snapValue } from './grid';
 
 export interface Guide {
   /** 'x': a vertical line at x = at; 'y': a horizontal line at y = at. */
@@ -21,6 +25,13 @@ export interface Snap {
 
 /** Screen pixels within which an edge or centre snaps. */
 export const SNAP_PX = 6;
+
+/** Snap to grid while moving: the grid spacing, mm, and the selection point that lands on it. */
+export interface GridSnap {
+  step: number;
+  /** The point the X and Y fields show (the selection bar's 9-point anchor). */
+  anchor: Anchor;
+}
 
 const lines = (r: Rect, axis: 'x' | 'y') =>
   axis === 'x' ? [r.minX, (r.minX + r.maxX) / 2, r.maxX] : [r.minY, (r.minY + r.maxY) / 2, r.maxY];
@@ -60,14 +71,24 @@ function snapAxis(moving: Rect, targets: readonly Rect[], axis: 'x' | 'y', toler
 
 /**
  * Snaps a selection box, already moved by the drag, to `targets` (the other objects and the bed).
- * A locked axis (Shift keeps the drag on one axis) does not snap.
+ * A locked axis (Shift keeps the drag on one axis) does not snap. With `grid`, the box's anchor
+ * goes to the nearest grid intersection and objects do not pull it off the grid: guides then only
+ * show what it lines up with exactly where it lands.
  */
 export function snapMove(
   moving: Rect,
   targets: readonly Rect[],
   tolerance: number,
   locked: { x?: boolean; y?: boolean } = {},
+  grid?: GridSnap,
 ): Snap {
+  if (grid && grid.step > 0) {
+    const at = anchorOf(moving, grid.anchor);
+    const dx = locked.x ? 0 : snapValue(at.x, grid.step) - at.x;
+    const dy = locked.y ? 0 : snapValue(at.y, grid.step) - at.y;
+    const { guides } = snapMove(translateRect(moving, dx, dy), targets, 1e-6, locked);
+    return { dx, dy, guides };
+  }
   const x = locked.x ? { offset: 0, guides: [] } : snapAxis(moving, targets, 'x', tolerance);
   const y = locked.y ? { offset: 0, guides: [] } : snapAxis(moving, targets, 'y', tolerance);
   // Guides span the box where it ends up.

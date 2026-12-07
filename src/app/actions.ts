@@ -30,6 +30,9 @@ import {
   writeToHandle,
 } from '$lib/storage/files';
 import { errorMessage, reportError } from '$lib/ui/errors';
+import { normalizeGridSpacing } from '$lib/storage/preferences';
+import { preferences } from './state/preferences.svelte';
+import { shortLength } from './lib/units';
 import { toast } from '$lib/ui/toasts.svelte';
 import { extractInkInWorker, parseGcodeInWorker } from './lib/cam-client';
 import { placeInk } from './lib/ink-place';
@@ -449,6 +452,20 @@ export function zoomToSelection(): void {
   const bounds = project ? boundsOf(project.objects.filter((o) => editor.selection.has(o.id))) : null;
   if (bounds) canvas.fitTo(bedFrame(), bounds);
   else canvas.fit(bedFrame());
+}
+
+/** Turns Snap to grid on or off. `announce` says so in a toast, for the keyboard shortcut. */
+export function setSnapToGrid(on: boolean, announce = false): void {
+  canvas.snapCursor = null;
+  void preferences.update({ snapToGrid: on });
+  if (!announce) return;
+  const spacing = shortLength(preferences.value.gridSpacingMm, preferences.value.units);
+  toast.info(on ? `Snap to grid on, every ${spacing}` : 'Snap to grid off');
+}
+
+/** Sets the canvas grid's spacing, mm, held to the allowed range. */
+export function setGridSpacing(mm: number): void {
+  void preferences.update({ gridSpacingMm: normalizeGridSpacing(mm) });
 }
 
 // ------------------------------------------------------------------ machine

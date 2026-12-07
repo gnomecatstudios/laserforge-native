@@ -9,6 +9,7 @@ import { editor } from './state/editor.svelte';
 import { pen } from './state/pen.svelte';
 import { joinPickedNodes, nodeSelection } from './state/nodes.svelte';
 import { canvas } from './state/canvas.svelte';
+import { preferences } from './state/preferences.svelte';
 import { connectedSession } from './machines/registry';
 import { route } from './state/route.svelte';
 import { currentBed } from './state/work-area';
@@ -70,6 +71,9 @@ export const JOIN_NODES_KEYS = 'J';
 
 /** Import a drawing: like Import image (Ctrl+I), keeping only the pen or marker ink. */
 export const DRAWING_KEYS = 'Mod+Alt+I';
+
+/** Snap to grid on or off. */
+export const SNAP_KEYS = 'G';
 
 export const BOOLEAN_COMMANDS = [
   { operation: 'union', label: 'Union', keys: 'Mod+Shift+U' },
@@ -362,6 +366,13 @@ export const SHORTCUTS: Shortcut[] = [
     group: 'View',
     when: () => editor.hasDocument,
     run: () => actions.zoomToSelection(),
+  },
+  {
+    keys: [SNAP_KEYS],
+    label: 'Snap to grid on or off (hold Alt to place freely)',
+    group: 'View',
+    when: designing,
+    run: () => actions.setSnapToGrid(!preferences.value.snapToGrid, true),
   },
   {
     keys: ['P'],

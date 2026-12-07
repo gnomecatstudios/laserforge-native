@@ -6,6 +6,7 @@ import {
   lengthLabel,
   lengthStep,
   lengthUnit,
+  shortLength,
   sizeText,
   speedFromUnit,
   speedLabel,
@@ -69,6 +70,10 @@ describe('length units', () => {
   it('labels lengths, sizes and distances', () => {
     expect(lengthLabel(12.5, 'metric')).toBe('12.5 mm');
     expect(lengthLabel(25.4, 'imperial')).toBe('1.000 in');
+    expect(shortLength(10, 'metric')).toBe('10 mm');
+    expect(shortLength(0.5, 'metric')).toBe('0.5 mm');
+    expect(shortLength(6.35, 'imperial')).toBe('0.25 in');
+    expect(shortLength(1.5875, 'imperial')).toBe('0.0625 in');
     expect(sizeText(120, 45.54, 'metric')).toBe('120.0 × 45.5 mm');
     expect(sizeText(400, 400, 'metric', 0)).toBe('400 × 400 mm');
     expect(sizeText(254, 127, 'imperial', 0)).toBe('10.00 × 5.00 in');

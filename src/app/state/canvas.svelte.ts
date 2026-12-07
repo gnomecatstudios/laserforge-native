@@ -13,6 +13,11 @@ class CanvasState {
   size = $state({ width: 800, height: 600 });
   /** Pointer position in bed mm, null when outside the canvas. */
   cursor = $state<Vec2 | null>(null);
+  /**
+   * Where a click with a drawing tool lands while Snap to grid is on: the grid point nearest the
+   * pointer. Null when not snapping (snapping off, Alt held, another tool) or off the canvas.
+   */
+  snapCursor = $state<Vec2 | null>(null);
   /** Set until the first fit, so the bed starts centered. */
   fitted = false;
   /** Measure tool result. */

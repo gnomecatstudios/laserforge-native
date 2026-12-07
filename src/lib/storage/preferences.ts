@@ -41,6 +41,11 @@ export const NO_DEPTH_MATERIAL: Readonly<DepthMaterial> = Object.freeze({
   fullDepthMm: 0,
 });
 
+/** Canvas grid spacing, mm: the default matches the grid the bed has always shown. */
+export const DEFAULT_GRID_MM = 10;
+export const MIN_GRID_MM = 0.1;
+export const MAX_GRID_MM = 200;
+
 export interface Preferences {
   theme: ThemePreference;
   /** Metric shows mm and mm/min (or mm/s); imperial shows inches and in/min (or in/s). */
@@ -58,6 +63,10 @@ export interface Preferences {
   frameShape: FrameShape;
   /** Depth mode's material, remembered so the next relief on the same stock holds to the same depth. */
   depthMaterial: DepthMaterial;
+  /** Drawn points, dragged selections and dragged edges land on the canvas grid. Alt places freely. */
+  snapToGrid: boolean;
+  /** Spacing of the canvas grid's lines from the bed origin, mm. */
+  gridSpacingMm: number;
   debug: {
     gcodeComments: boolean;
     disableOptimizer: boolean;
@@ -77,6 +86,8 @@ export function defaultPreferences(): Preferences {
     bitmapView: { backdrop: [...DEFAULT_BITMAP_VIEW.backdrop], highlight: DEFAULT_BITMAP_VIEW.highlight },
     frameShape: 'box',
     depthMaterial: { ...NO_DEPTH_MATERIAL },
+    snapToGrid: false,
+    gridSpacingMm: DEFAULT_GRID_MM,
     debug: { gcodeComments: false, disableOptimizer: false, leadingZero: true },
   };
 }
@@ -96,8 +107,16 @@ export function normalizePreferences(stored: unknown): Preferences {
     depthMaterial: normalizeDepthMaterial(s.depthMaterial),
     units: s.units === 'imperial' ? 'imperial' : 'metric',
     jobSounds: typeof s.jobSounds === 'boolean' ? s.jobSounds : defaults.jobSounds,
+    snapToGrid: s.snapToGrid === true,
+    gridSpacingMm: normalizeGridSpacing(s.gridSpacingMm),
     debug: { ...defaults.debug, ...(s.debug ?? {}) },
   };
+}
+
+/** A stored grid spacing held to the allowed range; anything that is not a positive number is the default. */
+export function normalizeGridSpacing(stored: unknown): number {
+  if (typeof stored !== 'number' || !Number.isFinite(stored) || stored <= 0) return DEFAULT_GRID_MM;
+  return Math.min(MAX_GRID_MM, Math.max(MIN_GRID_MM, stored));
 }
 
 const HEX = /^#[0-9a-f]{6}$/i;

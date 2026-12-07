@@ -7,7 +7,10 @@
   import type { Vec2 } from 'libopenlaser/geometry';
   let { bed }: { bed: BedFrame } = $props();
   const toScreen = (p: Vec2) => bedToScreen(canvas.view, bed, p);
-  const d = $derived(penPreviewD(pen.nodes, pen.shaping ? null : canvas.cursor, toScreen));
+  // With Snap to grid, the rubber band runs to the grid point the next click places a node on.
+  const d = $derived(
+    penPreviewD(pen.nodes, pen.shaping ? null : (canvas.snapCursor ?? canvas.cursor), toScreen),
+  );
   const nodes = $derived(pen.nodes.map((n) => toScreen(n.point)));
   /** Handles of smooth nodes, drawn as a bar through the node with a dot at each end. */
   const handles = $derived(
@@ -78,8 +81,8 @@
   }
   p {
     position: absolute;
-    /* Clear of the zoom controls in the bottom right corner. */
-    max-width: max(220px, min(560px, calc(100% - 400px)));
+    /* Clear of the grid and zoom controls in the bottom right corner. */
+    max-width: max(220px, min(560px, calc(100% - 490px)));
     bottom: 12px;
     left: 16px;
     pointer-events: none;

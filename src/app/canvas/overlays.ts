@@ -1,4 +1,7 @@
-/** Interaction overlays drawn over the scene: selection handles, shape ghosts and the measure tool. */
+/**
+ * Interaction overlays drawn over the scene: selection handles, shape ghosts, the measure tool,
+ * smart guides and the snap-to-grid marker.
+ */
 import type { Rect, Vec2 } from 'libopenlaser/geometry';
 import type { Guide } from './guides';
 import { HANDLE_SIZE, type Handle } from './handles';
@@ -152,6 +155,23 @@ export function drawGuides(
     ctx.moveTo(Math.round(a.x) + 0.5, Math.round(a.y) + 0.5);
     ctx.lineTo(Math.round(b.x) + 0.5, Math.round(b.y) + 0.5);
   }
+  ctx.stroke();
+  ctx.restore();
+}
+
+/** Snap to grid: a small cross on the grid point where a click with a drawing tool lands. */
+export function drawSnapMarker(ctx: CanvasRenderingContext2D, at: Vec2, color: string): void {
+  const x = Math.round(at.x) + 0.5;
+  const y = Math.round(at.y) + 0.5;
+  const arm = 5;
+  ctx.save();
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(x - arm, y);
+  ctx.lineTo(x + arm, y);
+  ctx.moveTo(x, y - arm);
+  ctx.lineTo(x, y + arm);
   ctx.stroke();
   ctx.restore();
 }

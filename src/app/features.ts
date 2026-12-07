@@ -64,6 +64,7 @@ export const NOTABLE_FEATURES = [
   'measure-tool',
   'bed-fit',
   'smart-guides',
+  'snap-to-grid',
   'transform-fields',
   'label-scrubbing',
   'toolpath-preview',

@@ -38,8 +38,9 @@
     readPalette,
     screenPath,
   } from './scene-render';
-  import { drawGuides, drawMeasure, drawSelection, drawShapeGhost } from './overlays';
+  import { drawGuides, drawMeasure, drawSelection, drawShapeGhost, drawSnapMarker } from './overlays';
   import { SNAP_PX, snapMove, translateRect, type Guide } from './guides';
+  import { gridStep, snapHandle, snapPoint } from './grid';
   import { hitObject } from './hit-test';
   import { drawPreview, headAt, previewGeometry } from './preview-render';
   import {
@@ -67,6 +68,7 @@
   import { canClose, HANDLE_MIN_PX, type PenNode } from './pen-path';
   import CanvasContextMenu from './CanvasContextMenu.svelte';
   import BedWarning from './BedWarning.svelte';
+  import SnapControl from './SnapControl.svelte';
   import ErrorBoundary from '$lib/ui/ErrorBoundary.svelte';
   import { zoomToSelection } from '../actions';
   import { preferences } from '../state/preferences.svelte';
@@ -103,6 +105,12 @@
     | {
         kind: 'scale';
         handle: Exclude<HandleId, 'rotate'>;
+        /** Where the press began: the dragged edge moves as far as the pointer has from here. */
+        press: Vec2;
+        /**
+         * The selection's own edges, not the dashed box a few pixels out from them: the opposite
+         * one (`pivot`) stays exactly where it is, the dragged one (`start`) follows the pointer.
+         */
         pivot: Vec2;
         start: Vec2;
         originals: Map<Id, Mat2D>;
@@ -129,6 +137,11 @@
 
   let drag = $state.raw<Drag | null>(null);
   let guides = $state.raw<Guide[]>([]);
+
+  /** Tools whose click places a point (a node, a corner, a text): with Snap to grid, on the grid. */
+  const PLACING = new Set(['pen', 'rect', 'ellipse', 'shape', 'text']);
+  /** The grid step this pointer event snaps to, 0 for none (snapping off, or Alt held). */
+  const stepFor = (event: { altKey: boolean }) => gridStep(preferences.value, event);
 
   const designing = $derived(editor.view === 'design' && editor.project !== null && editor.gcode === null);
   // With a Boolean's parts open, the picked parts are what the box, handles and drags act on.
@@ -221,6 +234,9 @@
       drag,
       guides,
       system,
+      preferences.value.gridSpacingMm,
+      preferences.value.snapToGrid,
+      canvas.snapCursor,
     ];
     void [preview.result, preview.scrub, machine.headPosition, machine.jobOffset, hoverHandle, highlighted];
     invalidate();
@@ -249,7 +265,7 @@
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     const palette = readPalette(el);
     bedColor = palette.bed;
-    drawBed(ctx, canvas.view, bed, palette, canvas.size);
+    drawBed(ctx, canvas.view, bed, palette, canvas.size, preferences.value.gridSpacingMm);
 
     const project = editor.project;
     const moves = editor.gcode?.moves ?? (editor.view === 'preview' ? preview.result?.moves : undefined);
@@ -340,6 +356,8 @@
     }
     if (canvas.measure)
       drawMeasure(ctx, canvas.view, bed, canvas.measure.from, canvas.measure.to, palette, system);
+    if (designing && canvas.snapCursor && preferences.value.snapToGrid && PLACING.has(editor.tool))
+      drawSnapMarker(ctx, bedToScreen(canvas.view, bed, canvas.snapCursor), palette.signal);
 
     const head = machine.headPosition;
     if (head && preview.scrub === null) drawLaserHead(ctx, bedToScreen(canvas.view, bed, head), palette);
@@ -402,16 +420,22 @@
       };
       return;
     }
+    // Where a click with a drawing tool lands: on the grid while Snap to grid is on.
+    const step = stepFor(event);
+    const placed = snapPoint(bedPoint, step);
     if (editor.tool === 'pen') {
       // A click places a corner; a drag pulls out a curve handle. On the first node, it closes.
       const px = (node: PenNode | undefined) =>
         node ? Math.hypot(node.point.x - bedPoint.x, node.point.y - bedPoint.y) * canvas.view.zoom : Infinity;
+      /** On the grid, a click that lands on a node's grid point is a click on that node. */
+      const onGridAt = (node: PenNode | undefined) =>
+        step > 0 && !!node && node.point.x === placed.x && node.point.y === placed.y;
       const first = pen.nodes[0];
       const last = pen.nodes.at(-1);
-      const closing = canClose(pen.nodes) && px(first) < 10;
+      const closing = canClose(pen.nodes) && (px(first) < 10 || onGridAt(first));
       // Pressing the last node again (the second click of a double-click, say) adds no duplicate.
-      const again = !closing && px(last) < HANDLE_MIN_PX;
-      if (!closing && !again) pen.add(bedPoint);
+      const again = !closing && (px(last) < HANDLE_MIN_PX || onGridAt(last));
+      if (!closing && !again) pen.add(placed);
       pen.shaping = true;
       drag = {
         kind: 'pen',
@@ -447,14 +471,14 @@
     }
     if (editor.tool === 'rect' || editor.tool === 'ellipse' || editor.tool === 'shape') {
       const shape: DrawnShape = editor.tool === 'shape' ? { library: editor.shapeKind } : editor.tool;
-      drag = { kind: 'shape', shape, start: bedPoint, current: bedPoint };
+      drag = { kind: 'shape', shape, start: placed, current: placed };
       return;
     }
     if (editor.tool === 'text') {
       // Keep the browser from focusing the canvas on mouse-down, which would steal the caret.
       event.preventDefault();
       el.releasePointerCapture(event.pointerId);
-      canvas.editText(textOutlines.create(bedPoint, bed), true);
+      canvas.editText(textOutlines.create(placed, bed), true);
       editor.tool = 'select';
       return;
     }
@@ -467,18 +491,18 @@
         };
         drag = { kind: 'rotate', center, startAngle: angleAround(center, bedPoint), originals: originals() };
       } else {
-        const box = selectionBox(bedRectToScreen(canvas.view, bed, selectionBounds));
-        const handles = handlesFor(box, false);
-        const opposite = handles.find(
-          (h) => h.id === oppositeHandle(handle.id as Exclude<HandleId, 'rotate'>),
-        )!;
-        const pivot = screenToBed(canvas.view, bed, opposite);
-        const start = screenToBed(canvas.view, bed, handle);
+        const id = handle.id as Exclude<HandleId, 'rotate'>;
+        const edges = handlesFor(bedRectToScreen(canvas.view, bed, selectionBounds), false);
+        const edge = (which: HandleId) => {
+          const found = edges.find((h) => h.id === which)!;
+          return screenToBed(canvas.view, bed, found);
+        };
         drag = {
           kind: 'scale',
-          handle: handle.id as Exclude<HandleId, 'rotate'>,
-          pivot,
-          start,
+          handle: id,
+          press: bedPoint,
+          pivot: edge(oppositeHandle(id)),
+          start: edge(id),
           originals: originals(),
         };
       }
@@ -565,6 +589,12 @@
     const bedPoint = screenToBed(canvas.view, bed, screen);
     canvas.cursor = bedPoint;
     const d = drag;
+    const step = stepFor(event);
+    // While hovering or drawing a shape; a pen drag pulls out a curve handle, which stays free.
+    canvas.snapCursor =
+      step && designing && PLACING.has(editor.tool) && (!d || d.kind === 'shape')
+        ? snapPoint(bedPoint, step)
+        : null;
     if (!d) {
       hoverHandle =
         designing && editor.tool === 'select' ? (hitHandle(screen, selectionHandles())?.id ?? null) : null;
@@ -587,13 +617,17 @@
         }
         if (!d.moved && Math.hypot(dx, dy) * canvas.view.zoom < 3) return;
         d.moved = true;
-        // Alt moves freely; otherwise edges and centres snap to the other objects and the bed.
+        // Alt moves freely; otherwise edges and centres snap to the other objects and the bed, or
+        // with Snap to grid on, the anchor (the point X and Y show) lands on the grid.
         const snap =
           d.box && !event.altKey
-            ? snapMove(translateRect(d.box, dx, dy), d.targets, SNAP_PX / canvas.view.zoom, {
-                x: event.shiftKey && dx === 0,
-                y: event.shiftKey && dy === 0,
-              })
+            ? snapMove(
+                translateRect(d.box, dx, dy),
+                d.targets,
+                SNAP_PX / canvas.view.zoom,
+                { x: event.shiftKey && dx === 0, y: event.shiftKey && dy === 0 },
+                step ? { step, anchor: editor.anchor } : undefined,
+              )
             : null;
         guides = snap?.guides ?? [];
         dx += snap?.dx ?? 0;
@@ -601,13 +635,15 @@
         commitTransforms(d.originals, translation(dx, dy));
         break;
       }
-      case 'scale':
+      case 'scale': {
+        // The dragged edge moves as far as the pointer has and, with Snap to grid, lands on it.
+        const moved = { x: d.start.x + bedPoint.x - d.press.x, y: d.start.y + bedPoint.y - d.press.y };
+        const to = snapHandle(d.handle, d.pivot, moved, step);
         // Shift flips the selection's aspect setting for this drag.
-        commitTransforms(
-          d.originals,
-          scaleFromDrag(d.handle, d.pivot, d.start, bedPoint, editor.keepAspect !== event.shiftKey),
-        );
+        const keepAspect = editor.keepAspect !== event.shiftKey;
+        commitTransforms(d.originals, scaleFromDrag(d.handle, d.pivot, d.start, to, keepAspect));
         break;
+      }
       case 'rotate': {
         let delta = angleAround(d.center, bedPoint) - d.startAngle;
         if (event.shiftKey) delta = snapAngle(delta);
@@ -617,9 +653,11 @@
       case 'marquee':
         drag = { ...d, current: screen };
         break;
-      case 'shape':
-        drag = { ...d, current: event.shiftKey ? square(d.start, bedPoint) : bedPoint };
+      case 'shape': {
+        const corner = snapPoint(bedPoint, step);
+        drag = { ...d, current: event.shiftKey ? square(d.start, corner) : corner };
         break;
+      }
       case 'pen': {
         // Back within a few pixels of where the drag began, the node is as it was before the
         // press: a corner when it was just placed, its old handle when it was pressed again.
@@ -923,7 +961,10 @@
       {onpointermove}
       {onpointerup}
       onpointercancel={onpointerup}
-      onpointerleave={() => (canvas.cursor = null)}
+      onpointerleave={() => {
+        canvas.cursor = null;
+        canvas.snapCursor = null;
+      }}
       {onwheel}
       {ondblclick}
     ></canvas>
@@ -972,25 +1013,29 @@
     <p class="empty" data-testid="empty-hint">Import art with the Image tool, or drop files here</p>
   {/if}
 
-  <div class="zoom" role="group" aria-label="Zoom">
-    <button type="button" class="icon-btn" aria-label="Zoom out" onclick={() => canvas.zoomBy(1 / 1.25)}
-      ><Minus size={16} /></button
-    >
-    <span class="pct mono" data-testid="zoom-percent">{canvas.percent}%</span>
-    <button type="button" class="icon-btn" aria-label="Zoom in" onclick={() => canvas.zoomBy(1.25)}
-      ><Plus size={16} /></button
-    >
-    <button type="button" class="btn ghost small" onclick={() => canvas.fit(bed)}
-      ><Maximize size={14} />Fit bed</button
-    >
-    <button
-      type="button"
-      class="btn ghost small"
-      disabled={!selectionBounds}
-      data-tip={selectionBounds ? 'Zoom to the selected items · Shift+2' : 'Select something to zoom to it'}
-      data-testid="zoom-to-item"
-      onclick={zoomToSelection}><ScanSearch size={14} />Zoom to item</button
-    >
+  <div class="zoom">
+    <SnapControl />
+    <span class="divider" aria-hidden="true"></span>
+    <div class="zoom-group" role="group" aria-label="Zoom">
+      <button type="button" class="icon-btn" aria-label="Zoom out" onclick={() => canvas.zoomBy(1 / 1.25)}
+        ><Minus size={16} /></button
+      >
+      <span class="pct mono" data-testid="zoom-percent">{canvas.percent}%</span>
+      <button type="button" class="icon-btn" aria-label="Zoom in" onclick={() => canvas.zoomBy(1.25)}
+        ><Plus size={16} /></button
+      >
+      <button type="button" class="btn ghost small" onclick={() => canvas.fit(bed)}
+        ><Maximize size={14} />Fit bed</button
+      >
+      <button
+        type="button"
+        class="btn ghost small"
+        disabled={!selectionBounds}
+        data-tip={selectionBounds ? 'Zoom to the selected items · Shift+2' : 'Select something to zoom to it'}
+        data-testid="zoom-to-item"
+        onclick={zoomToSelection}><ScanSearch size={14} />Zoom to item</button
+      >
+    </div>
   </div>
 </div>
 
@@ -1104,6 +1149,19 @@
     border-radius: var(--ol-radius-md);
     background: var(--ol-surface);
     border: 1px solid var(--ol-border);
+  }
+
+  .zoom-group {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+  }
+
+  .divider {
+    width: 1px;
+    align-self: stretch;
+    margin: 2px 2px;
+    background: var(--ol-border);
   }
 
   .pct {
