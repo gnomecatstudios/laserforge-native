@@ -2,6 +2,8 @@
   import Dialog from '$lib/ui/Dialog.svelte';
   import Logo from '$lib/ui/Logo.svelte';
   import { APP_VERSION } from '$lib/config/app';
+  import { connectedSession } from '../machines/registry';
+  import { pwa, reloadToUpdate } from '../pwa.svelte';
   import { ui } from '../state/ui.svelte';
   import { DOWNLOADS_URL, PLATFORMS, type Platform } from './releases';
   import { checkForUpdates, laserBusy, runNativeUpdate, updates } from './updates.svelte';
@@ -10,17 +12,32 @@
   // An idle connected laser is fine; installing disconnects it first.
   const visible = $derived(updates.open && !laserBusy() && !ui.tourOpen);
   const download = $derived(updates.platform ? updates.release?.downloads[updates.platform] : undefined);
+  // A new version has downloaded and waits to install, so Reload is all that is left. In the
+  // portable app this means the launcher already serves it: the download steps no longer apply.
+  const reloadReady = $derived(pwa.updateReady);
+  const checked = $derived(!reloadReady && !updates.checking && !updates.error && updates.available);
+
+  // Offered once, here rather than in a toast. Like the automatic update check, it never pops up
+  // over a connected laser: it waits until the laser is disconnected.
+  let offered = false;
+  $effect(() => {
+    if (offered || !reloadReady || connectedSession()) return;
+    offered = true;
+    updates.open = true;
+  });
 </script>
 
 <Dialog
   open={visible}
-  title={updates.checking
-    ? 'Checking for updates…'
-    : updates.error
-      ? 'Could not check for updates'
-      : updates.available
-        ? 'Update available'
-        : 'You’re up to date'}
+  title={reloadReady
+    ? 'Update ready to install'
+    : updates.checking
+      ? 'Checking for updates…'
+      : updates.error
+        ? 'Could not check for updates'
+        : updates.available
+          ? 'Update available'
+          : 'You’re up to date'}
   description="Portable app updates"
   onclose={() => {
     updates.open = false;
@@ -29,7 +46,12 @@
 >
   <Logo size={40} />
   <p>Installed version: {APP_VERSION}</p>
-  {#if updates.checking}
+  {#if reloadReady}
+    <p role="status">
+      A new version of Laser Forge has downloaded and is ready to install. Save your project, then reload to
+      finish installing it.
+    </p>
+  {:else if updates.checking}
     <p role="status">Checking the latest Laser Forge release…</p>
   {:else if updates.error}
     <p>Check your internet connection and try again. You can keep using Laser Forge offline.</p>
@@ -84,9 +106,11 @@
       class="btn"
       onclick={() => {
         updates.open = false;
-      }}>{updates.available ? 'Later' : 'Close'}</button
+      }}>{reloadReady || updates.available ? 'Later' : 'Close'}</button
     >
-    {#if !updates.checking && !updates.error && updates.available && updates.native}
+    {#if reloadReady}
+      <button class="btn signal" data-testid="update-reload" onclick={reloadToUpdate}>Reload</button>
+    {:else if checked && updates.native}
       <button
         class="btn signal"
         disabled={['downloading', 'restarting', 'current'].includes(updates.nativeStatus)}
@@ -100,7 +124,7 @@
               ? 'Restarting…'
               : 'Download update'}
       </button>
-    {:else if !updates.checking && !updates.error && updates.available && download}
+    {:else if checked && download}
       <a class="btn signal download" href={download} target="_blank" rel="noopener noreferrer"
         >Download update</a
       >

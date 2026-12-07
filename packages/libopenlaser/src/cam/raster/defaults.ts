@@ -3,10 +3,11 @@ import type { ImageSettings } from '../../project/types';
 /**
  * Default image settings. Owned by CAM because CAM interprets them; the importer's layer defaults
  * reuse this object so a new image layer and a layer without `image` settings behave the same.
+ * New images engrave in grayscale (power follows tone); dithering is a choice in the layer settings.
  */
 export const DEFAULT_IMAGE_SETTINGS: Readonly<ImageSettings> = Object.freeze({
   dpi: 254,
-  algorithm: 'floyd-steinberg',
+  algorithm: 'grayscale',
   threshold: 128,
   brightness: 0,
   contrast: 0,

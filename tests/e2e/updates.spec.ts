@@ -1,5 +1,9 @@
 import { expect, test, type Page } from '@playwright/test';
-import { connectVirtual, newProject, openConsole, prepare } from './helpers';
+import { readFile } from 'node:fs/promises';
+import { createServer } from 'node:http';
+import type { AddressInfo } from 'node:net';
+import path from 'node:path';
+import { connectVirtual, newProject, openConsole, openMachine, prepare } from './helpers';
 
 const repo = 'https://github.com/gnomecatstudios/laserforge-native/releases';
 const api = 'https://api.github.com/repos/gnomecatstudios/laserforge-native/releases/latest';
@@ -221,4 +225,100 @@ test('Ctrl+Alt+U and Ctrl+U check for updates from anywhere', async ({ page }) =
   await expect(page.getByTestId('update-dialog')).toBeHidden();
   await page.keyboard.press('Control+u');
   await expect(page.getByTestId('update-dialog')).toContainText('You’re up to date');
+});
+
+const TYPES: Record<string, string> = {
+  '.html': 'text/html',
+  '.js': 'text/javascript',
+  '.mjs': 'text/javascript',
+  '.css': 'text/css',
+  '.json': 'application/json',
+  '.webmanifest': 'application/manifest+json',
+  '.wasm': 'application/wasm',
+  '.svg': 'image/svg+xml',
+  '.png': 'image/png',
+  '.ico': 'image/x-icon',
+  '.woff2': 'font/woff2',
+};
+
+/**
+ * The built app from its own server, whose service worker changes when `next()` runs, as a launcher
+ * with new files does. Playwright cannot route a service worker's script, so a server stands in.
+ */
+async function servedApp(): Promise<{ url: string; next: () => void; close: () => Promise<void> }> {
+  const root = path.resolve('dist');
+  let version = '';
+  const server = createServer((req, res) => {
+    void (async () => {
+      const name = decodeURIComponent(new URL(req.url ?? '/', 'http://localhost').pathname);
+      const file = path.join(root, name.endsWith('/') ? `${name}index.html` : name);
+      try {
+        if (!file.startsWith(root + path.sep)) throw new Error('outside');
+        let body: Buffer | string = await readFile(file);
+        if (name === '/sw.js') body = `${body.toString()}${version}`;
+        res.writeHead(200, { 'Content-Type': TYPES[path.extname(file)] ?? 'application/octet-stream' });
+        res.end(body);
+      } catch {
+        res.writeHead(404).end();
+      }
+    })();
+  });
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.2', resolve));
+  const { port } = server.address() as AddressInfo;
+  return {
+    url: `http://127.0.0.2:${port}/`,
+    next: () => (version = '\n// next version\n'),
+    close: () => new Promise((resolve) => server.close(() => resolve())),
+  };
+}
+
+test('a downloaded new version is offered in the update dialog, whose Reload installs it', async ({
+  page,
+}) => {
+  const app = await servedApp();
+  try {
+    await page.goto(app.url);
+    await page.evaluate(() => navigator.serviceWorker.ready);
+    app.next();
+    // The reload is controlled by the installed version; its update check downloads the new one.
+    await page.reload();
+    const popup = page.getByTestId('update-dialog');
+    await expect(popup).toContainText('Update ready to install');
+    await expect(popup).toContainText('has downloaded and is ready to install');
+    // Reload is part of the dialog, not a separate toast, and replaces the download steps.
+    await expect(
+      page.getByRole('region', { name: 'Notifications' }).getByRole('button', { name: 'Reload' }),
+    ).toHaveCount(0);
+    await expect(popup.getByRole('link', { name: 'Download update', exact: true })).toHaveCount(0);
+    await expect(popup.getByRole('button', { name: 'Later' })).toBeVisible();
+    const reloaded = page.waitForEvent('framenavigated');
+    await popup.getByRole('button', { name: 'Reload', exact: true }).click();
+    await reloaded;
+    await expect(page.getByTestId('new-project')).toBeVisible();
+    await expect(popup).toBeHidden();
+    expect(await page.evaluate(async () => !(await navigator.serviceWorker.getRegistration())?.waiting)).toBe(
+      true,
+    );
+  } finally {
+    await app.close();
+  }
+});
+
+test('a downloaded new version waits until the laser is disconnected', async ({ page }) => {
+  const app = await servedApp();
+  try {
+    await page.goto(app.url);
+    await page.getByTestId('new-project').click();
+    await page.evaluate(() => navigator.serviceWorker.ready);
+    await connectVirtual(page);
+    app.next();
+    await page.evaluate(async () => (await navigator.serviceWorker.getRegistration())?.update());
+    await page.waitForFunction(async () => !!(await navigator.serviceWorker.getRegistration())?.waiting);
+    await expect(page.getByTestId('update-dialog')).toBeHidden();
+    await openMachine(page);
+    await page.getByTestId('machine-panel').getByRole('button', { name: 'Disconnect', exact: true }).click();
+    await expect(page.getByTestId('update-dialog')).toContainText('Update ready to install');
+  } finally {
+    await app.close();
+  }
 });
