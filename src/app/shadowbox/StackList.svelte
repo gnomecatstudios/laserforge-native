@@ -15,6 +15,7 @@
   import { updateLayer } from 'libopenlaser/project';
   import type { Layer } from 'libopenlaser/project';
   import { editor } from '../state/editor.svelte';
+  import { machine } from '../state/machine.svelte';
   import { preferences } from '../state/preferences.svelte';
   import { profiles } from '../state/profiles.svelte';
   import { speedDecimals, speedFromUnit, speedStep, speedToUnit, speedUnitLabel } from '../lib/units';
@@ -54,15 +55,19 @@
     return project.layers.find((l) => l.id === id) ?? null;
   }
 
-  function setLayer(layer: Layer, patch: Partial<Layer>, live: boolean) {
-    editor.commit((p) => updateLayer(p, layer.id, patch), {
-      coalesce: live ? `shadow-layer-${layer.id}` : undefined,
-    });
+  /** One undo step per typed value or stepper press, as in the Layers panel. */
+  function setLayer(layer: Layer, patch: Partial<Layer>, live: boolean, field: string) {
+    editor.commit((p) => updateLayer(p, layer.id, patch), { coalesce: `shadow-layer-${layer.id}-${field}` });
     if (!live) editor.sealHistory();
   }
 
   const system = $derived(preferences.value.units);
   const unit = $derived(profiles.active.speedUnit);
+  const maxRate = $derived(
+    machine.limits?.maxRateX && machine.limits?.maxRateY
+      ? Math.min(machine.limits.maxRateX, machine.limits.maxRateY)
+      : 60000,
+  );
   const pieces = $derived(s.pieces);
   const counts = $derived(s.counts());
 
@@ -212,34 +217,61 @@
         </DropdownMenu.Portal>
       </DropdownMenu.Root>
       {#if layer}
-        <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
-        <div class="laser" onclick={(e) => e.stopPropagation()}>
+        <!-- Typing or clicking here edits the sheet's laser settings without choosing the row. -->
+        <!-- svelte-ignore a11y_no_static_element_interactions -->
+        <div
+          class="laser"
+          onclick={(e) => e.stopPropagation()}
+          onkeydown={(e) => e.stopPropagation()}
+          data-testid="shadowbox-piece-laser"
+        >
+          {#if unit === 'depth'}
+            <NumberField
+              label="Depth"
+              hint="How long each dot burns, 1 to 100. Deeper burns slower"
+              value={speedToUnit(layer.speed, 'depth')}
+              min={1}
+              max={100}
+              compact
+              onchange={(v, live) => setLayer(layer, { speed: speedFromUnit(v, 'depth') }, live, 'speed')}
+              testid="shadowbox-piece-speed"
+            />
+          {:else}
+            <NumberField
+              label="Speed"
+              hint="How fast the head moves while the laser burns"
+              value={speedToUnit(layer.speed, unit, system)}
+              unit={speedUnitLabel(unit, system)}
+              min={speedToUnit(1, unit, system)}
+              max={speedToUnit(maxRate, unit, system)}
+              step={speedStep(unit, system)}
+              decimals={speedDecimals(unit, system)}
+              compact
+              onchange={(v, live) =>
+                setLayer(layer, { speed: speedFromUnit(v, unit, system) }, live, 'speed')}
+              testid="shadowbox-piece-speed"
+            />
+          {/if}
           <NumberField
             label="Power"
+            hint="Laser power while burning, as a share of the machine's maximum"
             value={layer.power}
             unit="%"
             min={0}
             max={100}
             compact
-            onchange={(v, live) => setLayer(layer, { power: v }, live)}
-          />
-          <NumberField
-            label="Speed"
-            value={speedToUnit(layer.speed, unit, system)}
-            unit={speedUnitLabel(unit, system)}
-            min={0}
-            step={speedStep(unit, system)}
-            decimals={speedDecimals(unit, system)}
-            compact
-            onchange={(v, live) => setLayer(layer, { speed: speedFromUnit(v, unit, system) }, live)}
+            onchange={(v, live) => setLayer(layer, { power: v }, live, 'power')}
+            testid="shadowbox-piece-power"
           />
           <NumberField
             label="Passes"
+            hint="How many times the sheet is burned. More passes cut deeper"
             value={layer.passes}
             min={1}
-            max={50}
+            max={100}
             compact
-            onchange={(v, live) => setLayer(layer, { passes: Math.round(v) }, live)}
+            onchange={(v, live) => setLayer(layer, { passes: Math.round(v) }, live, 'passes')}
+            testid="shadowbox-piece-passes"
           />
         </div>
       {/if}
@@ -352,11 +384,21 @@
     opacity: 0.3;
   }
 
+  /*
+   * The laser settings sit on their own lines under the thumbnail: three fields side by side left
+   * no room in a 280 px panel for the value next to the unit and the steppers. Speed, with the
+   * longest unit (mm/min), takes the full width; Power and Passes share the line below.
+   */
   .laser {
-    grid-column: 3 / -1;
+    grid-column: 2 / -1;
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 4px;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+    margin-top: 2px;
     cursor: default;
+  }
+
+  .laser > :global(:first-child) {
+    grid-column: 1 / -1;
   }
 </style>

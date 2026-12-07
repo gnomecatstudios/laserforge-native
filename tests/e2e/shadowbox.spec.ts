@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { unzipSync } from 'fflate';
 import { FIXTURES, importFile, newProject, prepare } from './helpers';
@@ -22,6 +22,33 @@ async function zipNames(page: Page, testId: string): Promise<string[]> {
   const [download] = await Promise.all([page.waitForEvent('download'), page.getByTestId(testId).click()]);
   const files = unzipSync(new Uint8Array(await readFile((await download.path())!)));
   return Object.keys(files).sort();
+}
+
+/** Whether a field's value fits in the room its padding (kept for the unit and steppers) leaves. */
+const valueFits = (input: Locator) =>
+  input.evaluate((el: HTMLInputElement) => {
+    const cs = getComputedStyle(el);
+    const px = (v: string) => parseFloat(v) || 0;
+    const room =
+      el.getBoundingClientRect().width -
+      px(cs.paddingLeft) -
+      px(cs.paddingRight) -
+      px(cs.borderLeftWidth) -
+      px(cs.borderRightWidth);
+    const context = document.createElement('canvas').getContext('2d')!;
+    context.font = cs.font;
+    return context.measureText(el.value).width <= room;
+  });
+
+/** Shows a project layer in the Layers panel and reads its speed, power and passes. */
+async function layerSettings(page: Page, name: string): Promise<string[]> {
+  await page.getByTestId('layer-name').filter({ hasText: name }).click();
+  const settings = page.getByTestId('layer-settings');
+  return Promise.all([
+    settings.getByTestId('layer-speed').inputValue(),
+    settings.getByTestId('layer-power').inputValue(),
+    settings.getByLabel('Passes', { exact: true }).inputValue(),
+  ]);
 }
 
 test('a photo splits by depth and by hand into sheet layers, exported one job per sheet', async ({
@@ -111,6 +138,56 @@ test('a photo splits by depth and by hand into sheet layers, exported one job pe
     timeout: 30_000,
   });
   expect(await pieces(page)).toEqual(['Background', 'Midground', 'Eye', 'Foreground']);
+});
+
+test('each sheet takes its own power, speed and passes in the stack, typed or stepped', async ({ page }) => {
+  await newProject(page);
+  await importFile(page, 'portrait.png');
+  await page.getByRole('button', { name: 'Split for Shadow Box' }).click();
+  await expect(page.getByTestId('shadowbox-load-model')).toBeVisible({ timeout: 20_000 });
+  await page.getByTestId('shadowbox-model-file').setInputFiles(STUB_MODEL);
+  await expect(page.getByTestId('shadowbox-depth-track')).toBeVisible({ timeout: 30_000 });
+  await page.getByTestId('shadowbox-make-layers').click();
+  await expect(page.getByText(/Made 3 sheet layers/)).toBeVisible({ timeout: 60_000 });
+
+  // Every sheet's values can be read beside their units and steppers in the 280 px panel.
+  for (const name of ['Background', 'Midground', 'Foreground']) {
+    for (const field of ['speed', 'power', 'passes']) {
+      const input = piece(page, name).getByTestId(`shadowbox-piece-${field}`);
+      await expect(input).toBeVisible();
+      expect(await valueFits(input), `${name} ${field}`).toBe(true);
+    }
+  }
+
+  // Typing sets one sheet's settings; editing them does not choose that sheet.
+  await piece(page, 'Background').locator('.name').click();
+  const mid = piece(page, 'Midground');
+  await mid.getByTestId('shadowbox-piece-speed').fill('2500');
+  await mid.getByTestId('shadowbox-piece-speed').press('Enter');
+  await mid.getByTestId('shadowbox-piece-power').fill('42');
+  await mid.getByTestId('shadowbox-piece-power').press('Enter');
+  await mid.getByTestId('shadowbox-piece-passes').fill('3');
+  await mid.getByTestId('shadowbox-piece-passes').press('Enter');
+  await expect(piece(page, 'Background')).toHaveAttribute('aria-selected', 'true');
+  await expect(mid.getByTestId('shadowbox-piece-speed')).toHaveValue('2500');
+  await expect(mid.getByTestId('shadowbox-piece-power')).toHaveValue('42');
+  await expect(mid.getByTestId('shadowbox-piece-passes')).toHaveValue('3');
+
+  // The steppers work too, one undo step per press.
+  const front = piece(page, 'Foreground');
+  await front.getByTestId('shadowbox-piece-passes-up').click();
+  await expect(front.getByTestId('shadowbox-piece-passes')).toHaveValue('2');
+  await page.keyboard.press('ControlOrMeta+z');
+  await expect(front.getByTestId('shadowbox-piece-passes')).toHaveValue('1');
+  await expect(mid.getByTestId('shadowbox-piece-passes')).toHaveValue('3');
+  await front.getByTestId('shadowbox-piece-power-down').click();
+  await expect(front.getByTestId('shadowbox-piece-power')).toHaveValue('99');
+
+  // They are the sheet layers' own settings, as the Layers panel shows them.
+  await page.getByTestId('shadowbox-done').click();
+  expect(await layerSettings(page, '2 · Midground')).toEqual(['2500', '42', '3']);
+  expect(await layerSettings(page, '3 · Foreground')).toEqual(['1000', '99', '1']);
+  expect(await layerSettings(page, '1 · Background')).toEqual(['1000', '100', '1']);
 });
 
 test('without a model the zones can be painted by hand, with undo', async ({ page }) => {
