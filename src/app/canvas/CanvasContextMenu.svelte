@@ -461,7 +461,7 @@
   </ContextMenu.Portal>
 </ContextMenu.Root>
 
-{#if arrangement.open}<ArrangeDialog />{/if}
+{#if arrangement.open}{#key arrangement.session}<ArrangeDialog />{/key}{/if}
 {#if renaming}
   <Dialog open={renaming} title="Rename Group" onclose={() => (renaming = false)}>
     <form

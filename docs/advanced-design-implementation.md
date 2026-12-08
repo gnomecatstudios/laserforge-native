@@ -25,6 +25,9 @@ The browser rendering architecture and portable launcher are preserved.
 - The arrangement dialog provides material dimensions, spacing, margin, rotation,
   grain restrictions, group preservation, locked-object handling and mode controls.
   Preview does not change the project. Apply is atomic; cancel discards the preview.
+  A finished preview moves the dialog aside for a bar over the canvas (Apply, Cancel,
+  Adjust settings; Escape returns to the settings), placed on the bed edge away from
+  the origin corner the layout packs into, so the result is never hidden.
 - Nesting runs in a cancellable worker, checks final polygon collisions, accounts
   for kerf, reports utilization/overflow and requires explicit partial acceptance.
   Locked parts remain obstacles. Open paths and images use conservative footprints.

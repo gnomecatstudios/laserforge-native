@@ -53,16 +53,26 @@ test('arrangement preview, cancellation and apply keep an undoable design', asyn
   const dialog = page.getByRole('dialog');
   await expect(dialog).toContainText('Auto Nest');
   await dialog.getByRole('button', { name: 'Preview', exact: true }).click();
-  await expect(dialog).toContainText('2 placed');
-  await expect(dialog.getByRole('button', { name: 'Apply', exact: true })).toBeEnabled();
-  await dialog.getByRole('button', { name: 'Cancel', exact: true }).click();
+  // The settings step aside for a bar over the canvas, so nothing dims or hides the previewed layout.
+  const review = page.getByTestId('arrange-review');
+  await expect(review).toContainText('2 placed');
+  await expect(page.locator('.ol-dialog-overlay')).toHaveCount(0);
+  await expect(review.getByRole('button', { name: 'Apply', exact: true })).toBeEnabled();
+  // Escape goes back to the settings with the preview kept, and Show on canvas returns to it.
+  await page.keyboard.press('Escape');
+  await expect(review).toHaveCount(0);
+  const settings = page.getByRole('dialog', { name: 'Auto Nest' });
+  await expect(settings).toContainText('2 placed');
+  await settings.getByRole('button', { name: 'Show on canvas', exact: true }).click();
+  await review.getByRole('button', { name: 'Cancel', exact: true }).click();
   await expect(dialog).toHaveCount(0);
   await rightClick(page);
   await page.getByRole('menuitem', { name: 'Arrange', exact: true }).hover();
   await page.getByRole('menuitem', { name: 'Smart Arrange', exact: true }).click();
   await dialog.getByRole('button', { name: 'Preview', exact: true }).click();
-  await expect(dialog).toContainText('2 placed');
-  await dialog.getByRole('button', { name: 'Apply', exact: true }).click();
+  await expect(review).toContainText('2 placed');
+  await review.getByRole('button', { name: 'Apply', exact: true }).click();
+  await expect(dialog).toHaveCount(0);
   await page.keyboard.press('ControlOrMeta+z');
   await expect(page.getByTestId('status-bar')).toContainText('2 objects');
 });
