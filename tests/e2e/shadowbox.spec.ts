@@ -181,13 +181,13 @@ test('each sheet takes its own power, speed and passes in the stack, typed or st
   await expect(front.getByTestId('shadowbox-piece-passes')).toHaveValue('1');
   await expect(mid.getByTestId('shadowbox-piece-passes')).toHaveValue('3');
   await front.getByTestId('shadowbox-piece-power-down').click();
-  await expect(front.getByTestId('shadowbox-piece-power')).toHaveValue('99');
+  await expect(front.getByTestId('shadowbox-piece-power')).toHaveValue('74');
 
   // They are the sheet layers' own settings, as the Layers panel shows them.
   await page.getByTestId('shadowbox-done').click();
   expect(await layerSettings(page, '2 · Midground')).toEqual(['2500', '42', '3']);
-  expect(await layerSettings(page, '3 · Foreground')).toEqual(['1000', '99', '1']);
-  expect(await layerSettings(page, '1 · Background')).toEqual(['1000', '100', '1']);
+  expect(await layerSettings(page, '3 · Foreground')).toEqual(['1000', '74', '1']);
+  expect(await layerSettings(page, '1 · Background')).toEqual(['1000', '75', '1']);
 });
 
 test('without a model the zones can be painted by hand, with undo', async ({ page }) => {

@@ -741,3 +741,10 @@ from a depth model, focal points picked by hand, one cut layer per sheet. The li
   units, so the next relief on the same board holds to the same depth. Depth mode warns when the
   deepest point comes within 10 % of the back, and Max depth can't be set deeper than the
   material.
+
+## Default layer power
+
+- **New layers start at 75 % power or less.** A laser run below full power lasts longer, so a
+  new Cut layer starts at 75 % instead of 100 %. Fill (40 %) and Image (55 %) were already
+  under it. This sets only where a new layer starts: power can still be raised to 100 % by hand,
+  and material presets keep their own values. Layers in saved projects keep their power.

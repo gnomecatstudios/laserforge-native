@@ -32,8 +32,12 @@ export const DEFAULT_FILL_SETTINGS: Readonly<FillSettings> = Object.freeze({
 
 export { DEFAULT_IMAGE_SETTINGS };
 
+/**
+ * New layers start at no more than 75 % power: a laser run below full power lasts longer. Raise
+ * a layer's power by hand when a job needs it.
+ */
 const MODE_BASICS: Record<LayerMode, Pick<Layer, 'speed' | 'power' | 'minPower' | 'passes'>> = {
-  line: { speed: 1000, power: 100, minPower: 0, passes: 1 },
+  line: { speed: 1000, power: 75, minPower: 0, passes: 1 },
   fill: { speed: 3000, power: 40, minPower: 0, passes: 1 },
   image: { speed: 2400, power: 55, minPower: 0, passes: 1 },
 };

@@ -11,7 +11,7 @@ describe('defaultLayer', () => {
       output: true,
       mode: 'line',
       speed: 1000,
-      power: 100,
+      power: 75,
       minPower: 0,
       passes: 1,
       airAssist: false,
@@ -48,6 +48,12 @@ describe('defaultLayer', () => {
       scanAngle: 0,
       passThrough: false,
     });
+  });
+
+  it('starts every mode at 75 % power or less, for laser life', () => {
+    for (const mode of ['line', 'fill', 'image'] as const) {
+      expect(defaultLayer({ id: mode, mode }).power).toBeLessThanOrEqual(75);
+    }
   });
 
   it('returns fresh settings objects', () => {
