@@ -190,6 +190,7 @@
         max={100}
         step={1}
         onchange={(v, l) => set({ passes: v }, l, 'passes')}
+        testid="layer-passes"
       />
       {#if weakForTube}
         <p class="tube-hint" data-testid="co2-power-hint">

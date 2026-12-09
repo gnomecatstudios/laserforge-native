@@ -431,3 +431,24 @@ test('the Job origin is one compact row with Absolute and User; only User shows 
   await expect(page.getByText(/Origin set to/)).toHaveCount(0);
   await expect(goTo).toBeEnabled();
 });
+
+test('counts the passes of a multi-pass job as it runs', async ({ page }) => {
+  await newProject(page);
+  await page.getByTestId('tool-rect').click();
+  await dragOnCanvas(page, [0.45, 0.45], [0.5, 0.5]);
+  // More passes than GRBL's planner holds, so the counter has burned lines to count.
+  const passes = page.getByTestId('layer-passes');
+  await passes.fill('10');
+  await passes.press('Enter');
+  await connectVirtual(page);
+
+  await startJob(page);
+  const dialog = page.getByTestId('safety-dialog');
+  await dialog.getByTestId('safety-check').click();
+  await page.getByTestId('safety-confirm').click();
+  const counter = page.getByTestId('pass-counter');
+  await expect(counter).toContainText('Pass 1 of 10');
+  await expect(counter).toContainText(/Pass [2-9] of 10/, { timeout: 60_000 });
+  await page.screenshot({ path: 'test-results/pass-counter.png' });
+  await page.getByTestId('stop').click();
+});

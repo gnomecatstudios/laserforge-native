@@ -42,6 +42,7 @@
   const firmware = $derived(
     `${machine.state.firmware?.name === 'grbl' ? 'Grbl' : (machine.state.firmware?.name ?? '')} ${machine.state.firmware?.version ?? ''} · ${profiles.active.baudRate} baud · RX ${machine.handshake?.rxSize ?? 128}`,
   );
+  const passes = $derived(machine.passProgress);
   const lineError = $derived(progress.phase === 'error-hold' && progress.error ? progress.error : null);
 </script>
 
@@ -130,6 +131,15 @@
             · {duration(progress.remainingMs / 1000)} left{/if}</span
         >
       </div>
+      {#if passes}
+        <div class="passes" data-testid="pass-counter" aria-live="polite">
+          <span class="pass-now">Pass {passes.pass} of {passes.of}</span>
+          <span class="mono small muted"
+            >{passes.overall - 1} done{#if passes.total !== passes.of}
+              · {passes.overall} of {passes.total} in job{/if}</span
+          >
+        </div>
+      {/if}
     </div>
     <Overrides />
   {:else}
@@ -252,6 +262,18 @@
   .row {
     display: flex;
     justify-content: space-between;
+  }
+
+  .passes {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  .pass-now {
+    font-weight: 600;
+    font-size: var(--ol-fs-md, 15px);
   }
 
   .fw {

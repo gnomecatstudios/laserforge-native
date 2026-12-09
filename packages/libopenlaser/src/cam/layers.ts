@@ -102,7 +102,13 @@ export function layerToolpath(layer: Layer, objects: readonly SceneObject[], ctx
   );
   if (passes.length === 0) return { toolpath: null, warnings };
   return {
-    toolpath: { layerId: layer.id, feed: layer.speed, runs: passes, airAssist: layer.airAssist },
+    toolpath: {
+      layerId: layer.id,
+      feed: layer.speed,
+      runs: passes,
+      airAssist: layer.airAssist,
+      passes: Math.max(1, Math.floor(layer.passes)),
+    },
     warnings,
   };
 }

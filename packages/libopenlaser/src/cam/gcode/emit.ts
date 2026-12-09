@@ -66,20 +66,26 @@ export function emitGcode(toolpaths: readonly Toolpath[], settings: EmitSettings
   const layerStarts: LayerStart[] = [];
   for (const toolpath of toolpaths) {
     if (layerStarts.at(-1)?.layerId !== toolpath.layerId)
-      layerStarts.push({ layerId: toolpath.layerId, line: writer.lines.length });
+      layerStarts.push({ layerId: toolpath.layerId, line: writer.lines.length, passLines: [] });
+    const passLines = layerStarts.at(-1)!.passLines!;
+    // Each pass is the same run list again, so a pass starts every `perPass` runs.
+    const passCount = Math.max(1, Math.floor(toolpath.passes ?? 1));
+    const perPass =
+      toolpath.runs.length % passCount === 0 ? toolpath.runs.length / passCount : toolpath.runs.length;
     if (settings.options.comments)
       writer.comment(settings.layerNames?.get(toolpath.layerId) ?? toolpath.layerId);
     if (toolpath.prelude?.length) writer.laserOff(toolpath.prelude);
     writer.laserMode(toolpath.laserMode === 'constant' ? 'M3' : 'M4');
     const feed = Math.max(1, toolpath.feed);
-    for (const run of toolpath.runs) {
+    toolpath.runs.forEach((run, index) => {
+      if (perPass > 0 && index % perPass === 0) passLines.push(writer.lines.length);
       const pts = run.points;
-      if (pts.length < 4) continue;
+      if (pts.length < 4) return;
       writer.travel(pts[0], pts[1]);
       for (let i = 2; i + 1 < pts.length; i += 2) {
         writer.burn(pts[i], pts[i + 1], feed, powerToS(segmentPower(run, (i >> 1) - 1), settings.maxS));
       }
-    }
+    });
   }
 
   writer.raw('M5 S0');
