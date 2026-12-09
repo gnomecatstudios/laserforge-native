@@ -70,6 +70,8 @@ export interface Toolpath {
   sourceId?: Id | null;
   /** G-code sent with the laser off before this toolpath, e.g. switching to another laser source. */
   prelude?: string[];
+  /** How many times `runs` repeats the same run list (the layer's passes); 1 when absent. */
+  passes?: number;
 }
 
 export type CamWarningCode =
@@ -106,6 +108,8 @@ export interface JobStats {
 export interface LayerStart {
   layerId: Id;
   line: number;
+  /** First G-code line of each pass of the layer, in order (one entry per pass). */
+  passLines?: number[];
 }
 
 export interface JobPlan {

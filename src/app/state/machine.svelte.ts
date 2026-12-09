@@ -168,6 +168,47 @@ class MachineController {
     }
     return current;
   }
+  /** Planner blocks GRBL holds, learned from the largest free count a status report shows. */
+  private plannerSize = 15;
+
+  /**
+   * The line the head is burning now. GRBL acknowledges a line once it is queued, and keeps up to
+   * a planner's worth of moves queued ahead, so the queued ones are taken off the acknowledged count.
+   */
+  private get burningLine(): number {
+    const p = this.progress;
+    const free = this.state.buffer?.plannerFree;
+    if (free !== undefined && free > this.plannerSize) this.plannerSize = free;
+    const queued = free !== undefined ? this.plannerSize - free : this.plannerSize;
+    return Math.max(0, p.acked - Math.max(0, queued));
+  }
+
+  /**
+   * Which pass is burning, while a job runs: within the current layer, and across the whole job.
+   * Null when nothing runs or the job has only one pass in all.
+   */
+  get passProgress(): { pass: number; of: number; overall: number; total: number } | null {
+    const p = this.progress;
+    if (p.kind !== 'job' || !this.jobActive) return null;
+    let total = 0;
+    for (const start of this.jobLayerStarts) total += Math.max(1, start.passLines?.length ?? 1);
+    if (total <= 1) return null;
+    const line = this.burningLine;
+    let pass = 1;
+    let of = 1;
+    let overall = 0;
+    for (const start of this.jobLayerStarts) {
+      if (start.line > line && overall > 0) break;
+      const lines = start.passLines?.length ? start.passLines : [start.line];
+      of = lines.length;
+      pass = Math.max(1, lines.filter((l) => l <= line).length);
+      overall += pass;
+      // A layer still on its passes is the current one; finished layers count in full.
+      if (pass < of) break;
+    }
+    return { pass, of, overall, total };
+  }
+
   /** Keep tracing the outline until stopped. */
   frameLoop = $state(false);
   /** The Frame button repeats until stopped (the toggle next to it). */

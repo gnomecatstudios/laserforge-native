@@ -93,11 +93,25 @@ describe('emitGcode', () => {
     const lines = result.lines;
     expect(lines).toContain('M3 S0');
     // Each layer's first line, so the sender can show which layer burns.
-    expect(result.layerStarts).toEqual([
+    expect(result.layerStarts).toMatchObject([
       { layerId: 'cut', line: 3 },
       { layerId: 'b', line: lines.indexOf('M4 S0', 3) },
     ]);
     expect(lines.indexOf('M4 S0', 3)).toBeGreaterThan(lines.indexOf('M3 S0'));
+  });
+
+  it('records where each pass of a layer starts', () => {
+    const run = square.runs[0];
+    const threePasses: Toolpath = { ...square, runs: [run, run, run], passes: 3 };
+    const result = emitGcode([threePasses, { ...square, layerId: 'b' }], settings());
+    const [cut, b] = result.layerStarts;
+    expect(cut.passLines).toHaveLength(3);
+    const [first, second, third] = cut.passLines!;
+    expect(first).toBe(cut.line);
+    // The square ends where it starts, so later passes need no travel: each is the same 4 burns.
+    expect(second - first).toBeGreaterThan(0);
+    expect(third - second).toBe(4);
+    expect(b.passLines).toHaveLength(1);
   });
 
   it('writes per-segment power and re-emits S only on change (S0 is modal from the header)', () => {
