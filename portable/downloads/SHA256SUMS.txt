@@ -1,5 +1,5 @@
-738095d0821031d7074258544c9b57b8f89eb841a8ee29b854a79851da85b952  LaserForge-Portable-RPi-ARM32-v3.0.40.zip
-79452e162e5e5a73e1006b87c693496e1d58d6ccda8cfc5462ffc9e3758cec5b  LaserForge-Portable-RPi-ARM64-v3.0.40.zip
-61266d13a4c786e2897607f47e0bb8557554ae605a20fb386f4c3cff65c94b95  LaserForge-Portable-linux-x64-v3.0.40.zip
-fea9496e91629261d51ea726abafeecca2b4c988c5e79e2b217402f0d532a7e7  LaserForge-Portable-source-v3.0.40.zip
-debe5eb34cab5f56be7cd9855c50dd59049fe363006671bfb7e95cccd5fb7f03  LaserForge-Portable-windows-x64-v3.0.40.zip
+f74cc5ab034c8fc98f969c7f17a9ef829e1d1aa5235d0d844b8b8f431eff73ac  LaserForge-Portable-RPi-ARM32-v3.0.41.zip
+813a99b11162b4680feada92f44a81ba8f8233a00ca9d162be75ae73d2f09e55  LaserForge-Portable-RPi-ARM64-v3.0.41.zip
+0ddb6a7f8676a3ac12940d5a55e6a170ba86429e42f8c7de5ff53860febc7228  LaserForge-Portable-linux-x64-v3.0.41.zip
+f4f68fd9e8aba9dcee2879d1f96a890a1999fe2d4cfd44b4e0476c43282d4f3e  LaserForge-Portable-source-v3.0.41.zip
+c3b77e6c94663963f59deee3f61bcad88e1356d2e07fc2a144abb29bed552d81  LaserForge-Portable-windows-x64-v3.0.41.zip
