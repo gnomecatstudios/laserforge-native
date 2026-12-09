@@ -49,6 +49,7 @@ test('a project opens under its file name', async ({ page }, testInfo) => {
   const chooser = await chooserFromKeys(page, 'ControlOrMeta+o');
   await chooser.setFiles(renamed);
   await expect(page.getByTestId('project-name')).toHaveText('Workshop sign');
+  await expect(page).toHaveTitle('Workshop sign · Laser Forge');
 
   // The start screen lists it by that name too.
   await page.getByRole('button', { name: 'Back to start' }).click();
@@ -80,6 +81,7 @@ test('saving under a new name in the save dialog renames the project', async ({ 
 
   await page.keyboard.press('ControlOrMeta+Shift+s');
   await expect(page.getByTestId('project-name')).toHaveText('Workshop sign');
+  await expect(page).toHaveTitle('Workshop sign · Laser Forge');
   await expect(page.locator('.save-state')).toHaveText('Saved');
   expect(
     await page.evaluate(() => (window as unknown as { savedBytes?: number }).savedBytes),
