@@ -139,12 +139,17 @@ export async function writeToHandle(handle: FileSystemFileHandle, data: Blob): P
   }
 }
 
+/**
+ * Saves through the native picker, or downloads where there is none. `data` may be built from the
+ * name the file ends up with (what was typed in the picker, or `suggestedName` for a download).
+ */
 export async function saveFileAs(
   suggestedName: string,
-  data: Blob,
+  data: Blob | ((fileName: string) => Blob | Promise<Blob>),
   kind: FileKind,
   options: { id?: string } = {},
 ): Promise<SaveOutcome> {
+  const contents = (fileName: string) => (typeof data === 'function' ? data(fileName) : data);
   if (supportsFileSystemWrite) {
     let handle: FileSystemFileHandle | undefined;
     try {
@@ -158,12 +163,12 @@ export async function saveFileAs(
       // A refused picker still produces a file through the download fallback below.
     }
     if (handle) {
-      return (await writeToHandle(handle, data))
+      return (await writeToHandle(handle, await contents(handle.name)))
         ? { status: 'saved', handle }
         : { status: 'failed', reason: `Could not write to ${handle.name}.` };
     }
   }
-  downloadBlob(data, suggestedName);
+  downloadBlob(await contents(suggestedName), suggestedName);
   return { status: 'downloaded' };
 }
 

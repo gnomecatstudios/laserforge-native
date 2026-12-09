@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { extensionOf, safeFileName, wroteAFile } from '$lib/storage/files';
 
 describe('file helpers', () => {
@@ -39,5 +39,41 @@ describe('pickerTypes', () => {
       expect.arrayContaining(['.a', '.gcode', '.nc']),
     );
     expect(pickerTypes([a])).toEqual([a]);
+  });
+});
+
+describe('saveFileAs', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.resetModules();
+  });
+
+  it('builds the contents from the name typed in the save dialog', async () => {
+    const written: Blob[] = [];
+    const handle = {
+      name: 'Coaster set.olaser',
+      createWritable: async () => ({
+        write: async (data: Blob) => void written.push(data),
+        close: async () => undefined,
+      }),
+    };
+    vi.stubGlobal('window', {
+      showOpenFilePicker: async () => [],
+      showSaveFilePicker: async () => handle,
+    });
+    vi.resetModules();
+    const { saveFileAs, PROJECT_FILES } = await import('$lib/storage/files');
+    const names: string[] = [];
+    const outcome = await saveFileAs(
+      'Untitled.olaser',
+      (name) => {
+        names.push(name);
+        return new Blob([name]);
+      },
+      PROJECT_FILES,
+    );
+    expect(outcome).toEqual({ status: 'saved', handle });
+    expect(names).toEqual(['Coaster set.olaser']);
+    expect(await written[0]!.text()).toBe('Coaster set.olaser');
   });
 });

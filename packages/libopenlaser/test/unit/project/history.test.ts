@@ -14,6 +14,18 @@ describe('History', () => {
     expect(h.canRedo).toBe(false);
   });
 
+  it('rewrites past and future states without adding a step', () => {
+    const h = new History<number>();
+    h.record(1);
+    h.record(2);
+    expect(h.undo(3)).toBe(2);
+    h.map((n) => n * 10);
+    expect(h.size).toBe(1);
+    expect(h.undo(20)).toBe(10);
+    expect(h.redo(10)).toBe(20);
+    expect(h.redo(20)).toBe(30);
+  });
+
   it('clears redo on a new commit', () => {
     const h = new History<number>();
     h.record(1);

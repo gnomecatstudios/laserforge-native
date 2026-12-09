@@ -36,7 +36,7 @@ import { shortLength } from './lib/units';
 import { toast } from '$lib/ui/toasts.svelte';
 import { extractInkInWorker, parseGcodeInWorker } from './lib/cam-client';
 import { placeInk } from './lib/ink-place';
-import { baseName } from './lib/file-name';
+import { baseName, projectNameFromFile } from './lib/file-name';
 import { activeAdapter, DEFAULT_ADAPTER } from './machines/registry';
 import { exportGcode } from './machines/grbl/export';
 import { imagePlacement, placeCentered } from './lib/placement';
@@ -110,7 +110,11 @@ export async function openFile(): Promise<void> {
 }
 
 async function openProjectFromFile(file: File, handle?: FileSystemFileHandle): Promise<void> {
-  const project = await deserializeProject(new Uint8Array(await file.arrayBuffer()));
+  const stored = await deserializeProject(new Uint8Array(await file.arrayBuffer()));
+  // The file's name is the project's name: a file saved as, or renamed to, "Coaster set.olaser"
+  // opens as "Coaster set", whatever name was inside it.
+  const name = projectNameFromFile(file.name);
+  const project = name && name !== stored.name ? { ...stored, name } : stored;
   if (editor.project) await session.flush();
   editor.open(project, { name: file.name, handle: handle ?? null });
   preview.reset();
@@ -141,14 +145,24 @@ export async function saveProjectAs(): Promise<void> {
   const project = editor.project;
   if (!project) return;
   try {
-    const bytes = await serializeProject(project);
-    const blob = new Blob([bytes as BlobPart], { type: 'application/zip' });
-    const outcome = await saveFileAs(safeFileName(project.name, PROJECT_EXTENSION), blob, PROJECT_FILES, {
-      id: 'projects',
-    });
+    const suggested = safeFileName(project.name, PROJECT_EXTENSION);
+    // A different name typed in the save dialog renames the project, inside the file and in the
+    // top bar, so the project goes by its file's name from the moment it is saved.
+    let name = project.name;
+    const outcome = await saveFileAs(
+      suggested,
+      async (fileName) => {
+        if (fileName !== suggested) name = projectNameFromFile(fileName) ?? project.name;
+        const bytes = await serializeProject(name === project.name ? project : { ...project, name });
+        return new Blob([bytes as BlobPart], { type: 'application/zip' });
+      },
+      PROJECT_FILES,
+      { id: 'projects' },
+    );
     if (outcome.status === 'saved') {
       editor.fileHandle = outcome.handle;
       editor.fileName = outcome.handle.name;
+      if (editor.project?.id === project.id) editor.nameAfterFile(name);
       editor.dirty = false;
       toast.success(`Saved ${outcome.handle.name}`);
     } else if (outcome.status === 'downloaded') {

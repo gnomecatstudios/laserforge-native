@@ -54,6 +54,15 @@ export class History<T> {
     return next;
   }
 
+  /**
+   * Rewrites every stored state, past and future, without adding a step: for a change that undo
+   * and redo should keep, such as the name a project takes from the file it was saved to.
+   */
+  map(change: (state: T) => T): void {
+    this.past = this.past.map(change);
+    this.future = this.future.map(change);
+  }
+
   clear(): void {
     this.past = [];
     this.future = [];

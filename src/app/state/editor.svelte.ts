@@ -185,6 +185,18 @@ export class Editor {
     this.tool = 'select';
   }
 
+  /**
+   * Names the project after the file it was just saved to. Not an edit: it adds no undo step,
+   * leaves nothing unsaved, and undo and redo keep the name.
+   */
+  nameAfterFile(name: string): void {
+    const project = this.project;
+    if (!project || project.name === name) return;
+    const rename = (p: Project): Project => (p.name === name ? p : { ...p, name });
+    this.project = rename(project);
+    this.history.map(rename);
+  }
+
   newProject(machineProfileId: Id | null, name = 'Untitled'): void {
     this.open(createProject({ name, machineProfileId }));
   }
