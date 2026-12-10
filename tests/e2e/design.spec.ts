@@ -107,6 +107,63 @@ test('width and height edit independently, and drawing returns to Select', async
   await expect(h).toHaveValue('10.000');
 });
 
+test('scale multipliers resize the selection about its anchor', async ({ page }) => {
+  await newProject(page);
+  await page.getByTestId('tool-rect').click();
+  await dragOnCanvas(page, [0.4, 0.4], [0.6, 0.5]);
+  const field = (id: string) => page.getByTestId(id);
+  const enter = async (id: string, value: string) => {
+    await field(id).fill(value);
+    await field(id).press('Enter');
+  };
+  await enter('sel-w', '40');
+  await enter('sel-h', '20');
+  const x = await field('sel-x').inputValue();
+  const y = await field('sel-y').inputValue();
+
+  // A drawn rectangle stretches, so width and height have their own multipliers.
+  await expect(field('sel-scale')).toHaveCount(0);
+  await expect(field('sel-scale-x')).toHaveValue('1.000');
+  await enter('sel-scale-x', '2');
+  await expect(field('sel-w')).toHaveValue('80.000');
+  await expect(field('sel-h')).toHaveValue('20.000');
+  await expect(field('sel-scale-x')).toHaveValue('2.000');
+  await enter('sel-scale-y', '0.5');
+  await expect(field('sel-h')).toHaveValue('10.000');
+  await expect(field('sel-w')).toHaveValue('80.000');
+  // The bottom-left anchor stays put.
+  await expect(field('sel-x')).toHaveValue(x);
+  await expect(field('sel-y')).toHaveValue(y);
+
+  // Factors are against the size when selected: 1 takes the width back.
+  await enter('sel-scale-x', '1');
+  await expect(field('sel-w')).toHaveValue('40.000');
+  await expect(field('sel-scale-y')).toHaveValue('0.500');
+
+  // Each entry is one undo step; a size the fields did not make shows 1 again.
+  await page.keyboard.press('ControlOrMeta+z');
+  await expect(field('sel-w')).toHaveValue('80.000');
+  await expect(field('sel-scale-x')).toHaveValue('1.000');
+  await expect(field('sel-scale-y')).toHaveValue('1.000');
+
+  // With the aspect lock on, one multiplier scales both.
+  await page.getByRole('button', { name: /Keep aspect ratio/ }).click();
+  await expect(field('sel-scale-x')).toHaveCount(0);
+  await expect(field('sel-scale')).toHaveValue('1.000');
+  await enter('sel-scale', '0.5');
+  await expect(field('sel-w')).toHaveValue('40.000');
+  await expect(field('sel-h')).toHaveValue('5.000');
+  await field('sel-scale-up').click();
+  await expect(field('sel-scale')).toHaveValue('0.600');
+  await expect(field('sel-w')).toHaveValue('48.000');
+  await expect(field('sel-h')).toHaveValue('6.000');
+
+  // A new selection starts at 1.
+  await page.getByTestId('tool-ellipse').click();
+  await dragOnCanvas(page, [0.2, 0.2], [0.3, 0.3]);
+  await expect(field('sel-scale-x')).toHaveValue('1.000');
+});
+
 test('fine-grained fields have up/down carets that step the value', async ({ page }) => {
   await newProject(page);
   await page.getByTestId('tool-rect').click();

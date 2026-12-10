@@ -69,6 +69,7 @@
         'Fill engraves the inside of closed shapes with scanlines at any angle.',
         'Layers run top to bottom. Drag rows to reorder. Objects sit under their layer and drag between layers. The bolt toggles output, the eye toggles visibility. Deleting a layer asks where its objects go.',
         'Drag any field label left or right to scrub its value. Fields accept math like 100/3.',
+        'The × field at the end of the selection bar scales what is selected about its anchor: 2 doubles it, 0.5 halves it. It counts from the size when you selected it, so 1 puts it back. With the chain unlinked it splits into W× and H× to stretch one way. Another selection, or a resize any other way, starts it at 1 again.',
         'Dragged objects snap their edges and centres to other objects and to the bed, with a guide line. Hold Alt to move freely, Shift to keep to one axis.',
         'Snap to grid (the magnet beside the zoom controls, or G) puts what you draw on the grid: rectangle, ellipse and shape corners, text, pen nodes, dragged path nodes and dragged edges. A dragged selection puts its anchor, the point X and Y show, on a grid point. Click the spacing beside the magnet to change the grid, in mm or inches; it is also in Preferences. Hold Alt to place freely.',
         'Art past the work area is flagged at the top of the canvas. Move in brings it back; switching to a smaller machine does this for you.',

@@ -1,7 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import { apply } from 'libopenlaser/geometry';
 import type { Mat2D } from 'libopenlaser/geometry';
-import { anchorOf, moveAnchorTo, resizeAbout, rotateAbout } from '$app/lib/selection';
+import {
+  UNSCALED,
+  anchorOf,
+  moveAnchorTo,
+  rescaleAbout,
+  resizeAbout,
+  rotateAbout,
+  scaleStep,
+  uniformScale,
+} from '$app/lib/selection';
 
 const r = { minX: 10, minY: 20, maxX: 50, maxY: 40 };
 
@@ -29,6 +38,38 @@ describe('selection math', () => {
     const p = apply(rotateAbout(r, 'c', 90), { x: 50, y: 30 });
     expect(p.x).toBeCloseTo(30);
     expect(p.y).toBeCloseTo(50);
+  });
+});
+
+describe('scale multipliers', () => {
+  it('scales by the change in factor, about the anchor', () => {
+    const double = rescaleAbout(r, 'bl', UNSCALED, { x: 2, y: 2 });
+    expect(apply(double, { x: 10, y: 20 })).toEqual({ x: 10, y: 20 });
+    expect(apply(double, { x: 50, y: 40 })).toEqual({ x: 90, y: 60 });
+    // From 2× back to 1× halves it, so the selection returns to its size when picked.
+    const back = rescaleAbout(r, 'c', { x: 2, y: 2 }, UNSCALED);
+    expect(apply(back, { x: 30, y: 30 })).toEqual({ x: 30, y: 30 });
+    expect(apply(back, { x: 50, y: 40 })).toEqual({ x: 40, y: 35 });
+  });
+
+  it('sets one axis from the width or height field', () => {
+    expect(scaleStep(UNSCALED, 'x', 2)).toEqual({ from: UNSCALED, to: { x: 2, y: 1 } });
+    expect(scaleStep({ x: 2, y: 1 }, 'y', 0.5)).toEqual({ from: { x: 2, y: 1 }, to: { x: 2, y: 0.5 } });
+    const stretch = rescaleAbout(r, 'tl', UNSCALED, { x: 1.5, y: 1 });
+    expect(apply(stretch, { x: 50, y: 20 })).toEqual({ x: 70, y: 20 });
+  });
+
+  it('sets both axes from the single field', () => {
+    expect(scaleStep({ x: 2, y: 2 }, 'both', 3)).toEqual({ from: { x: 2, y: 2 }, to: { x: 3, y: 3 } });
+    expect(uniformScale({ x: 1.5, y: 1.5 })).toBe(1.5);
+  });
+
+  it('starts the single field over at 1 once the axes were scaled apart', () => {
+    expect(uniformScale({ x: 2, y: 1 })).toBe(1);
+    expect(uniformScale({ x: 1, y: 0.5 })).toBe(1);
+    // It scales the current size, whatever the axes were before.
+    expect(scaleStep({ x: 1, y: 0.5 }, 'both', 2)).toEqual({ from: UNSCALED, to: { x: 2, y: 2 } });
+    expect(scaleStep({ x: 3, y: 2 }, 'both', 2)).toEqual({ from: UNSCALED, to: { x: 2, y: 2 } });
   });
 });
 

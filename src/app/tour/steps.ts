@@ -253,7 +253,7 @@ export const TOUR_STEPS: TourStep[] = [
       { icon: Square, text: 'Rectangle and ellipse tools' },
       { icon: Ruler, text: 'Measure any distance on the bed' },
       { icon: Magnet, text: 'Snap to other objects, or to a grid you size (G); Alt moves freely' },
-      { icon: Move, text: 'X, Y, W, H and angle with a 9-point anchor. Drag a label to scrub.' },
+      { icon: Move, text: 'X, Y, W, H, angle and scale (×2) with a 9-point anchor. Drag a label to scrub.' },
       { icon: Ruler, text: 'Work in millimetres or inches, set in Preferences' },
       { icon: Undo2, text: 'Undo and redo for every change' },
       { icon: TriangleAlert, text: 'Art past the work area is flagged, and moves back in one click' },

@@ -99,7 +99,7 @@ Laser Forge designs, previews and runs jobs on GRBL laser engravers and cutters.
 - **Smart Arrange and Auto Nest** lay parts out on a sheet of material with spacing, margin, rotation and grain limits. Preview the layout right on the canvas, then apply it in one undoable step. Nesting checks real outlines, allows for kerf and reports material use.
 - **Text on a path** places editable text on a selected single-path vector, with start/baseline offsets and reverse direction. Text follows edits and transforms to the linked guide; deleting the guide retains its last baseline. Older projects with copied baselines keep their original behavior.
 - **Shape library** with stars, gears, arrows, hearts, callouts and more, each with adjustable parameters, plus rectangle, ellipse and measure tools.
-- **Exact placement** with X, Y, W, H and angle fields, a 9-point anchor, smart guides that snap dragged art to other objects and the bed, and snap to grid (G) at a spacing you choose in mm or inches.
+- **Exact placement** with X, Y, W, H and angle fields, scale multipliers (×2 doubles the selection, ×0.5 halves it), a 9-point anchor, smart guides that snap dragged art to other objects and the bed, and snap to grid (G) at a spacing you choose in mm or inches.
 - **Millimetres or inches**, chosen in Preferences. Projects, machine profiles and G-code always store millimetres.
 - **Keyboard shortcuts** for every tool (V select, N nodes, B draw path, H pan, R rectangle, E ellipse, S shapes, T text, M measure, O outline) and the usual commands. Press **?** for the full list.
 - **Preview** every burn and travel move, scrub through the job, and see a time estimate.

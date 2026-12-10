@@ -748,3 +748,15 @@ from a depth model, focal points picked by hand, one cut layer per sheet. The li
   new Cut layer starts at 75 % instead of 100 %. Fill (40 %) and Image (55 %) were already
   under it. This sets only where a new layer starts: power can still be raised to 100 % by hand,
   and material presets keep their own values. Layers in saved projects keep their power.
+
+## Scale multipliers
+
+- **The selection bar scales by a multiplier.** A × field after the angle scales the selection
+  about the anchor: 2 doubles it, 0.5 halves it. The chain button that links W and H also links
+  the multipliers: unlinked, the field splits into W× and H× for each axis. It sits last so the
+  bar's other fields keep their places when it splits; narrow windows scroll to it.
+- **Counted from the size when selected.** The field shows how far it has scaled this selection,
+  so typing 1.5 after 2 gives 1.5 times the first size, not 3, and 1 puts it back. A new
+  selection, or a size change made another way (handles, W and H, undo), shows 1 again; a move
+  does not. The single field also shows 1 after the axes were scaled apart, and then scales the
+  current size. Locked objects do not scale, so their factors stay.
