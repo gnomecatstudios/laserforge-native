@@ -449,6 +449,17 @@ test('counts the passes of a multi-pass job as it runs', async ({ page }) => {
   const counter = page.getByTestId('pass-counter');
   await expect(counter).toContainText('Pass 1 of 10');
   await expect(counter).toContainText(/Pass [2-9] of 10/, { timeout: 60_000 });
+  // The pass only ever moves forward: it must not flicker back between status reports.
+  let last = 0;
+  for (let i = 0; i < 40; i++) {
+    const text = (await counter.textContent()) ?? '';
+    const match = /Pass (\d+) of 10/.exec(text);
+    if (!match) break;
+    const pass = Number(match[1]);
+    expect(pass).toBeGreaterThanOrEqual(last);
+    last = pass;
+    await page.waitForTimeout(50);
+  }
   await page.screenshot({ path: 'test-results/pass-counter.png' });
   await page.getByTestId('stop').click();
 });

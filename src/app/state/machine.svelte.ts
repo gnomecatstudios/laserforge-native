@@ -171,16 +171,28 @@ class MachineController {
   /** Planner blocks GRBL holds, learned from the largest free count a status report shows. */
   private plannerSize = 15;
 
+  /** Lines acknowledged when the last status report with a planner count arrived. */
+  private ackedAtStatus: number | null = null;
+  /** The furthest line the head has reached in this run, so the estimate never steps back. */
+  private burnedHigh = 0;
+
   /**
    * The line the head is burning now. GRBL acknowledges a line once it is queued, and keeps up to
    * a planner's worth of moves queued ahead, so the queued ones are taken off the acknowledged count.
+   * The planner count only arrives with status reports while acks arrive between them, so the queue
+   * is taken off the acknowledged count of that same report: mixing a fresh ack count with a stale
+   * planner count jumped ahead and back on each report, and made the pass counter flicker.
    */
   private get burningLine(): number {
     const p = this.progress;
     const free = this.state.buffer?.plannerFree;
     if (free !== undefined && free > this.plannerSize) this.plannerSize = free;
-    const queued = free !== undefined ? this.plannerSize - free : this.plannerSize;
-    return Math.max(0, p.acked - Math.max(0, queued));
+    const estimate =
+      free !== undefined && this.ackedAtStatus !== null
+        ? Math.min(p.acked, this.ackedAtStatus) - Math.max(0, this.plannerSize - free)
+        : p.acked - this.plannerSize;
+    this.burnedHigh = Math.max(this.burnedHigh, estimate);
+    return Math.max(0, this.burnedHigh);
   }
 
   /**
@@ -352,6 +364,7 @@ class MachineController {
 
   private onState(s: MachineState): void {
     const wasConnected = this.state.connection === 'connected';
+    if (s.buffer?.plannerFree !== undefined) this.ackedAtStatus = this.progress.acked;
     this.state = s;
     if (wasConnected && s.connection === 'disconnected' && this.driver) {
       toast.error('The machine disconnected.');
@@ -863,6 +876,8 @@ class MachineController {
     if (!runner) return null;
     this.jobOffset = offset ?? null;
     this.jobLayerStarts = layerStarts;
+    this.ackedAtStatus = null;
+    this.burnedHigh = 0;
     if (kind === 'job') await this.wakeLock.acquire();
     try {
       const outcome = await runner.run(lines, {
