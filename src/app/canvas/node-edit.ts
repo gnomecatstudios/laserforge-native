@@ -621,9 +621,33 @@ export function segmentsBetweenPicks(
   return out;
 }
 
+/**
+ * Every segment of the paths, a closed path's implicit closing line included: a whole shape, for
+ * inverting what the laser skips of it (see `invertSkipped`). Paths of a single node have none.
+ */
+export function allSegments(paths: PathData[]): SegmentRef[] {
+  return paths.flatMap((path, index) => {
+    const chain = chainOf(path);
+    return chain.anchors.length < 2 ? [] : chain.segments.map((_, segment) => ({ path: index, segment }));
+  });
+}
+
 /** Whether the laser skips a segment. A closed path's implicit closing line always burns. */
 export function segmentSkipped(paths: PathData[], ref: SegmentRef): boolean {
   return !!paths[ref.path]?.segments[ref.segment]?.skip;
+}
+
+/**
+ * Inverts what the laser skips of the segments: each burned one is skipped, and each skipped one
+ * burns again (see `setSkipped`). Inverting a whole shape (`allSegments`) twice leaves it as it
+ * was, but for a closed path's implicit closing line, which stays written out. Returns `paths`
+ * itself when nothing changes.
+ */
+export function invertSkipped(paths: PathData[], refs: SegmentRef[]): PathData[] {
+  const burned = refs.filter((r) => !segmentSkipped(paths, r));
+  const skipped = refs.filter((r) => segmentSkipped(paths, r));
+  // Skipped segments are never an implicit closing line, so writing one out first moves none of them.
+  return setSkipped(setSkipped(paths, burned, true), skipped, false);
 }
 
 /**

@@ -66,6 +66,7 @@
       title: 'Layers',
       items: [
         'Line follows paths: cuts and scores. Kerf offset grows outlines and shrinks holes.',
+        'To leave a line out of the job but keep it in the design, pick two of its nodes in the Nodes tool (N) and press D: it turns dashed, and D again burns it. Shift+D (or right-click → Invert Skip) swaps burned and skipped lines: between the picked nodes, or every line of the selected shapes when no nodes are picked, so a whole shape can stay on the bed as a guide that never burns. Fill layers still fill the shape.',
         'Fill engraves the inside of closed shapes with scanlines at any angle.',
         'Layers run top to bottom. Drag rows to reorder. Objects sit under their layer and drag between layers. The bolt toggles output, the eye toggles visibility. Deleting a layer asks where its objects go.',
         'Drag any field label left or right to scrub its value. Fields accept math like 100/3.',

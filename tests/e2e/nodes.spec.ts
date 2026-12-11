@@ -499,3 +499,51 @@ test('D marks the line between two picked nodes for the laser to skip, and D aga
   await expect(skipped).toHaveCount(1);
   await expect(segments).toHaveCount(9);
 });
+
+test('Shift+D inverts what the laser skips, between picked nodes or of the whole shape', async ({ page }) => {
+  const at = await leggedOutline(page);
+  const segments = page.getByTestId('path-segment');
+  const skipped = page.locator('[data-testid="path-segment"][data-skip]');
+  const floor = at(4, 0);
+  const corner = at(10, 0);
+  const top = at(10, 10);
+
+  // Between picked nodes: the floor is skipped, then burns again, and the nodes stay picked.
+  await page.mouse.click(floor.x, floor.y);
+  await shiftClick(page, corner);
+  await page.keyboard.press('Shift+D');
+  await expect(skipped).toHaveCount(1);
+  await expect(picked(page)).toHaveCount(2);
+  await page.keyboard.press('Shift+D');
+  await expect(skipped).toHaveCount(0);
+
+  // A stretch with a skipped and a burned line flips each one.
+  await page.keyboard.press('d');
+  await expect(skipped).toHaveCount(1);
+  await shiftClick(page, top);
+  await expect(picked(page)).toHaveCount(3);
+  await page.mouse.click(top.x, top.y, { button: 'right' });
+  const item = page.getByTestId('menu-invert-skip');
+  await expect(item).toContainText('Invert Skip');
+  await item.click();
+  await expect(skipped).toHaveCount(1);
+  await expect(page.locator('[data-testid="path-segment"][data-skip]').first()).toHaveAttribute(
+    'aria-label',
+    /segment 3 \(the laser skips it\)/,
+  );
+
+  // The whole shape from the Select tool: the one line that burned is skipped, the rest burn.
+  await page.keyboard.press('v');
+  const side = at(0, 5);
+  await page.mouse.click(side.x, side.y, { button: 'right' });
+  await expect(item).toBeEnabled();
+  await item.click();
+  // An open menu keeps plain keys for itself, so wait for it to close before pressing N.
+  await expect(item).toBeHidden();
+  await page.keyboard.press('n');
+  await expect(segments).toHaveCount(9);
+  await expect(skipped).toHaveCount(8);
+  await page.keyboard.press('ControlOrMeta+z');
+  await expect(skipped).toHaveCount(1);
+  await expect(page.getByTestId('status-bar')).toContainText('1 object');
+});

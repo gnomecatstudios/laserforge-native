@@ -783,3 +783,12 @@ from a depth model, focal points picked by hand, one cut layer per sheet. The li
   between its skipped segments (G-code, Ruida, LaserPecker, preview and estimates all come from
   that toolpath), so those stretches take no kerf offset. A fill fills the area inside the whole
   shape, which a skipped edge does not change. Prints show every line.
+- **Invert Skip swaps each line's mark.** Shift+D (or right-click › Invert Skip) skips every
+  burned line and burns every skipped one, in one undo step, so Shift+D again turns it back. Each
+  line flips on its own, unlike D, which marks the whole stretch one way: that is what lets a
+  shape with a gap burn only the gap. In the Nodes tool with nodes picked it inverts the lines
+  between them, found as D finds them, and the nodes stay picked. Otherwise (no nodes picked, or
+  any other tool) it inverts every line of each selected, unlocked vector, the implicit closing
+  line written out, so a plain shape becomes all skipped: a guide kept in the design, dashed, that
+  leaves the job. Locked shapes are left alone, and text must be converted to a path first, since
+  its outlines are rebuilt from the font. On a fill layer a toast says the shape still fills.

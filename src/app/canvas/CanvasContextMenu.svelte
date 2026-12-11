@@ -27,6 +27,7 @@
   import Waypoints from '@lucide/svelte/icons/waypoints';
   import Unlink from '@lucide/svelte/icons/unlink';
   import Link from '@lucide/svelte/icons/link';
+  import Contrast from '@lucide/svelte/icons/contrast';
   // Left-right mirror: a vertical axis with a triangle either side; top-bottom: a horizontal axis.
   import MirrorHorizontalIcon from '@lucide/svelte/icons/triangles-centerline-dashed-vertical';
   import MirrorVerticalIcon from '@lucide/svelte/icons/triangles-centerline-dashed-horizontal';
@@ -35,8 +36,20 @@
   import { ui } from '../state/ui.svelte';
   import { editor } from '../state/editor.svelte';
   import * as actions from '../edit-actions';
-  import { BOOLEAN_COMMANDS, JOIN_NODES_KEYS, MIRROR_KEYS, SKIP_SEGMENT_KEYS } from '../shortcuts';
-  import { joinPickedNodes, nodeSelection, toggleSkipPickedSegments } from '../state/nodes.svelte';
+  import {
+    BOOLEAN_COMMANDS,
+    INVERT_SKIP_KEYS,
+    JOIN_NODES_KEYS,
+    MIRROR_KEYS,
+    SKIP_SEGMENT_KEYS,
+  } from '../shortcuts';
+  import {
+    invertSkip,
+    joinPickedNodes,
+    nodeSelection,
+    skipInversion,
+    toggleSkipPickedSegments,
+  } from '../state/nodes.svelte';
   import { formatCombo } from '../lib/keys';
   import { booleanSelection, booleanSelectionIssue } from '../unite';
   import { groupSelection, ungroupSelection, renameGroup } from '../group-actions';
@@ -69,12 +82,21 @@
   );
   const issue = $derived(open ? booleanSelectionIssue() : null);
   /**
-   * Nodes tool: Join Nodes and Skip Segment (Burn Segment once skipped) lead the menu, each greyed
-   * out with the reason until the picked nodes suit it.
+   * Nodes tool: Join Nodes, Skip Segment (Burn Segment once skipped) and Invert Skip lead the menu,
+   * each greyed out with the reason until the picked nodes suit it.
    */
   const nodeTool = $derived(editor.tool === 'node' && editor.view === 'design');
+  const nodeMenu = $derived(nodeTool && selected.some((o) => o.kind === 'vector'));
   const joinIssue = $derived(open && nodeTool ? nodeSelection.joinIssue() : null);
   const skip = $derived(open && nodeTool ? nodeSelection.skipState() : null);
+  /** Invert Skip: the lines between the picked nodes, or every line of the selected shapes. */
+  const inversion = $derived(open ? skipInversion() : null);
+  const inversionHint = $derived(
+    inversion?.issue ??
+      (inversion?.scope === 'nodes'
+        ? 'Skipped lines between the picked nodes burn again, and burned ones are skipped.'
+        : 'Every line the laser burns is skipped and every skipped line burns. A plain shape stays in the design, dashed, and leaves the job.'),
+  );
   /** Per operation: an image that comes first can only be cut down (Subtract, Intersect). */
   const operationIssue = (operation: BooleanOperation) => (open ? booleanSelectionIssue(operation) : null);
   /** Simplify works on unlocked vectors; images are traced from Edit image. */
@@ -150,6 +172,20 @@
   ];
 </script>
 
+{#snippet invertSkipItem()}
+  <ContextMenu.Item
+    class="ol-menu-item"
+    disabled={!!inversion?.issue}
+    title={inversionHint}
+    onSelect={invertSkip}
+    data-testid="menu-invert-skip"
+  >
+    <Contrast size={15} /><span>Invert Skip</span><span class="ol-menu-keys mono"
+      >{formatCombo(INVERT_SKIP_KEYS)}</span
+    >
+  </ContextMenu.Item>
+{/snippet}
+
 <ContextMenu.Root bind:open>
   <ContextMenu.Trigger {disabled} {oncontextmenu} style="display: contents;">
     {@render children()}
@@ -163,7 +199,7 @@
       onCloseAutoFocus={() =>
         document.querySelector<HTMLCanvasElement>('[data-testid="bed-canvas"]')?.focus()}
     >
-      {#if nodeTool && selected.some((o) => o.kind === 'vector')}
+      {#if nodeMenu}
         <ContextMenu.Item
           class="ol-menu-item"
           disabled={!!joinIssue}
@@ -192,6 +228,7 @@
           {/if}
           <span class="ol-menu-keys mono">{formatCombo(SKIP_SEGMENT_KEYS)}</span>
         </ContextMenu.Item>
+        {@render invertSkipItem()}
         <ContextMenu.Separator class="ol-menu-sep" />
       {/if}
       {#if loneImage}
@@ -289,6 +326,7 @@
           >{formatCombo('O')}</span
         >
       </ContextMenu.Item>
+      {#if !nodeMenu}{@render invertSkipItem()}{/if}
       <ContextMenu.Separator class="ol-menu-sep" />
       <ContextMenu.Sub>
         <ContextMenu.SubTrigger

@@ -1,9 +1,18 @@
 import { describe, expect, it } from 'vitest';
 import fc from 'fast-check';
-import { burnedPaths, type Mat2D, type PathData, type Segment, type Vec2 } from 'libopenlaser/geometry';
 import {
+  burnedPaths,
+  skippedPaths,
+  type Mat2D,
+  type PathData,
+  type Segment,
+  type Vec2,
+} from 'libopenlaser/geometry';
+import {
+  allSegments,
   deleteNode,
   insertNode,
+  invertSkipped,
   joinNodes,
   pathNodes,
   segmentSkipped,
@@ -176,6 +185,101 @@ describe('skipping segments', () => {
         },
       ),
       { numRuns: 1000 },
+    );
+  });
+});
+
+describe('inverting what the laser skips', () => {
+  it('reaches every line of a shape, the implicit closing line included', () => {
+    expect(allSegments([square])).toEqual([ref(0, 0), ref(0, 1), ref(0, 2), ref(0, 3)]);
+    // An explicit closing line is the last segment already; an open path has no closing line.
+    const shut = closed(pt(0, 0), line(10, 0), line(10, 10), line(0, 0));
+    const rail = open(pt(0, 0), line(1, 0), line(2, 0));
+    expect(allSegments([shut, rail])).toEqual([ref(0, 0), ref(0, 1), ref(0, 2), ref(1, 0), ref(1, 1)]);
+    // A lone node has no line to skip.
+    expect(allSegments([closed(pt(3, 3)), open(pt(4, 4))])).toEqual([]);
+  });
+
+  it('skips a whole plain shape, so nothing of it burns, and turns it back', () => {
+    const [inverted] = invertSkipped([square], allSegments([square]));
+    expect(inverted).toEqual(
+      closed(pt(0, 0), skipped(10, 0), skipped(10, 10), skipped(0, 10), skipped(0, 0)),
+    );
+    expect(burnedPaths([inverted])).toEqual([]);
+    const [back] = invertSkipped([inverted], allSegments([inverted]));
+    expect(back).toEqual(closed(pt(0, 0), line(10, 0), line(10, 10), line(0, 10), line(0, 0)));
+    expect(burnedPaths([back])).toEqual([back]);
+  });
+
+  it('burns only the gap of a shape with a skipped line', () => {
+    const gapped = closed(pt(0, 0), line(10, 0), skipped(10, 10), line(0, 10));
+    const [inverted] = invertSkipped([gapped], allSegments([gapped]));
+    expect(inverted).toEqual(closed(pt(0, 0), skipped(10, 0), line(10, 10), skipped(0, 10), skipped(0, 0)));
+    // The laser burns the one side that was skipped, and nothing else.
+    expect(burnedPaths([inverted])).toEqual([open(pt(10, 0), line(10, 10))]);
+  });
+
+  it('inverts only the lines asked for, each on its own', () => {
+    const mixed = open(pt(0, 0), line(1, 0), skipped(2, 0), line(3, 0), skipped(4, 0));
+    const [next] = invertSkipped([mixed], [ref(0, 1), ref(0, 2)]);
+    expect(next).toEqual(open(pt(0, 0), line(1, 0), line(2, 0), skipped(3, 0), skipped(4, 0)));
+    // The lines between picked nodes, as D finds them, invert the same way.
+    const refs = segmentsBetweenPicks([square], [node(0, -1), node(0, 0), node(0, 1)]);
+    expect(invertSkipped([square], refs)).toEqual([
+      closed(pt(0, 0), skipped(10, 0), skipped(10, 10), line(0, 10)),
+    ]);
+  });
+
+  it('returns the same paths when there is nothing to invert', () => {
+    const paths = [square];
+    expect(invertSkipped(paths, [])).toBe(paths);
+    expect(invertSkipped(paths, [ref(3, 0), ref(0, 9)])).toBe(paths);
+  });
+
+  it('swaps what burns and what is skipped without moving a line, and twice is a round trip', () => {
+    const segment = fc
+      .tuple(fc.integer({ min: -20, max: 20 }), fc.integer({ min: -20, max: 20 }), fc.boolean())
+      .map(([x, y, skip]) => (skip ? skipped(x, y) : line(x, y)));
+    fc.assert(
+      fc.property(
+        fc.array(
+          fc.tuple(
+            fc.integer({ min: -20, max: 20 }),
+            fc.array(segment, { minLength: 1, maxLength: 8 }),
+            fc.boolean(),
+          ),
+          { minLength: 1, maxLength: 3 },
+        ),
+        (shapes) => {
+          const paths = shapes.map(([x, segments, isClosed]) => ({
+            start: pt(x, 0),
+            segments,
+            closed: isClosed,
+          }));
+          const before = structuredClone(paths);
+          const inverted = invertSkipped(paths, allSegments(paths));
+          expect(paths).toEqual(before);
+          const lines = (list: PathData[]) =>
+            list.map((p) => [p.start, p.closed, p.segments.map((s) => s.to)]);
+          const marks = (list: PathData[]) => allSegments(list).map((r) => segmentSkipped(list, r));
+          // Writing out an implicit closing line adds a segment that ends on the start.
+          inverted.forEach((p, i) => {
+            expect(p.segments.slice(0, paths[i].segments.length).map((s) => s.to)).toEqual(
+              paths[i].segments.map((s) => s.to),
+            );
+          });
+          expect(allSegments(inverted).length).toBe(allSegments(paths).length);
+          expect(marks(inverted)).toEqual(marks(paths).map((m) => !m));
+          // The laser now burns exactly the stretches it used to skip.
+          const unmarked = (list: PathData[]) =>
+            list.map((p) => ({ ...p, segments: p.segments.map(({ skip: _, ...s }) => s) }));
+          expect(unmarked(burnedPaths(inverted))).toEqual(unmarked(skippedPaths(paths)));
+          const twice = invertSkipped(inverted, allSegments(inverted));
+          expect(lines(twice)).toEqual(lines(inverted));
+          expect(marks(twice)).toEqual(marks(paths));
+        },
+      ),
+      { numRuns: 500 },
     );
   });
 });

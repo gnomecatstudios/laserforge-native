@@ -7,7 +7,7 @@ import { groupSelection, ungroupSelection } from './group-actions';
 import { isTypingTarget, matches, ownsArrowKeys } from './lib/keys';
 import { editor } from './state/editor.svelte';
 import { pen } from './state/pen.svelte';
-import { joinPickedNodes, nodeSelection, toggleSkipPickedSegments } from './state/nodes.svelte';
+import { invertSkip, joinPickedNodes, nodeSelection, toggleSkipPickedSegments } from './state/nodes.svelte';
 import { canvas } from './state/canvas.svelte';
 import { preferences } from './state/preferences.svelte';
 import { connectedSession } from './machines/registry';
@@ -71,6 +71,12 @@ export const JOIN_NODES_KEYS = 'J';
 
 /** Nodes tool: the laser skips the line between the picked nodes, or burns it again. */
 export const SKIP_SEGMENT_KEYS = 'D';
+
+/**
+ * Invert what the laser skips: every line of the selected shapes, or in the Nodes tool the lines
+ * between the picked nodes. Burned lines are skipped and skipped lines burn.
+ */
+export const INVERT_SKIP_KEYS = 'Shift+D';
 
 /** Import a drawing: like Import image (Ctrl+I), keeping only the pen or marker ink. */
 export const DRAWING_KEYS = 'Mod+Alt+I';
@@ -244,6 +250,13 @@ export const SHORTCUTS: Shortcut[] = [
     group: 'Edit',
     when: () => hasSelection() && editor.tool === 'node',
     run: toggleSkipPickedSegments,
+  },
+  {
+    keys: [INVERT_SKIP_KEYS],
+    label: 'Invert what the laser skips: whole shapes, or the line between picked nodes',
+    group: 'Edit',
+    when: hasSelection,
+    run: invertSkip,
   },
   {
     keys: ['Delete', 'Backspace'],

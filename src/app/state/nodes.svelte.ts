@@ -6,13 +6,16 @@ import {
   type Project,
   type VectorObject,
 } from 'libopenlaser/project';
+import { hasSkips } from 'libopenlaser/geometry';
 import { toast } from '$lib/ui/toasts.svelte';
 import { editor } from './editor.svelte';
 import {
+  allSegments,
   anchorCount,
   anchorPoint,
   anchorsAt,
   deleteNodes,
+  invertSkipped,
   joinNodes,
   pathNodes,
   segmentSkipped,
@@ -26,6 +29,37 @@ import {
 export interface PickedNode {
   objectId: string;
   node: NodeRef;
+}
+
+/** Segments of one object to mark for the laser to skip or burn. */
+export interface SkipTarget {
+  object: VectorObject;
+  refs: SegmentRef[];
+}
+
+/**
+ * Re-marks each target's segments with `mark` (see `setSkipped`, `invertSkipped`) in one undo step.
+ * Parametric shapes become plain paths, as with every node edit, so regenerating them cannot drop
+ * the marks. Returns the ids of the objects that changed.
+ */
+function commitMarks(
+  targets: SkipTarget[],
+  mark: (paths: PathData[], refs: SegmentRef[]) => PathData[],
+): Set<string> {
+  const changes = new Map<string, PathData[]>();
+  for (const { object, refs } of targets) {
+    const paths = mark(object.paths, refs);
+    if (paths !== object.paths) changes.set(object.id, paths);
+  }
+  if (!changes.size) return new Set();
+  editor.sealHistory();
+  editor.commit((p) => {
+    let next = p;
+    for (const [id, paths] of changes) next = updateObject(next, id, { paths, shape: undefined });
+    return next;
+  });
+  editor.sealHistory();
+  return new Set(changes.keys());
 }
 
 /** Selected, unlocked, visible vectors on visible layers: the ones the node tool edits. */
@@ -153,8 +187,13 @@ class NodeSelection {
     return null;
   }
 
+  /** How many anchors are picked on the shapes the node tool is editing. */
+  pickCount(): number {
+    return this.targets().reduce((count, t) => count + t.nodes.length, 0);
+  }
+
   /** The segments between the picked nodes of each object (see `segmentsBetweenPicks`). */
-  private skipTargets(): { object: VectorObject; refs: SegmentRef[] }[] {
+  skipTargets(): SkipTarget[] {
     return this.targets()
       .map(({ object, nodes }) => ({
         object,
@@ -168,7 +207,7 @@ class NodeSelection {
    * when every line between them is skipped already, so D burns it again.
    */
   skipState(): { issue: string | null; burn: boolean } {
-    if (this.targets().reduce((count, t) => count + t.nodes.length, 0) < 2)
+    if (this.pickCount() < 2)
       return {
         issue: 'Pick two nodes to skip the line between them: click one, then Shift+click the other.',
         burn: false,
@@ -191,19 +230,7 @@ class NodeSelection {
   toggleSkip(): string | null {
     const { issue, burn } = this.skipState();
     if (issue) return issue;
-    const changes = new Map<string, VectorObject['paths']>();
-    for (const { object, refs } of this.skipTargets()) {
-      const paths = setSkipped(object.paths, refs, !burn);
-      if (paths !== object.paths) changes.set(object.id, paths);
-    }
-    if (!changes.size) return null;
-    editor.sealHistory();
-    editor.commit((p) => {
-      let next = p;
-      for (const [id, paths] of changes) next = updateObject(next, id, { paths, shape: undefined });
-      return next;
-    });
-    editor.sealHistory();
+    commitMarks(this.skipTargets(), (paths, refs) => setSkipped(paths, refs, !burn));
     return null;
   }
 
@@ -263,4 +290,82 @@ export function joinPickedNodes(): void {
 export function toggleSkipPickedSegments(): void {
   const issue = nodeSelection.toggleSkip();
   if (issue) toast.info(issue);
+}
+
+/**
+ * What Invert Skip (Shift+D) works on. In the Nodes tool with nodes picked, `nodes`: the lines
+ * between them, found as D finds them. Otherwise `shapes`: every line of each selected, unlocked
+ * vector. `issue` says why it can do nothing.
+ */
+export interface SkipInversion {
+  issue: string | null;
+  scope: 'nodes' | 'shapes';
+  targets: SkipTarget[];
+}
+
+export function skipInversion(): SkipInversion {
+  const project = editor.project;
+  const none = (scope: SkipInversion['scope'], issue: string): SkipInversion => ({
+    issue,
+    scope,
+    targets: [],
+  });
+  if (!project || editor.view !== 'design')
+    return none('shapes', 'Select a shape to invert what the laser skips.');
+  if (editor.partsOf)
+    return none('shapes', 'Close the Boolean parts first, then invert what the laser skips.');
+  if (editor.tool === 'node' && nodeSelection.pickCount()) {
+    if (nodeSelection.pickCount() < 2)
+      return none(
+        'nodes',
+        'Pick two nodes to invert the line between them, or click inside the shape to drop the picks and invert all of it.',
+      );
+    const targets = nodeSelection.skipTargets();
+    if (!targets.length)
+      return none(
+        'nodes',
+        'Pick two nodes on the same line, or nodes next to each other, to invert the line between them.',
+      );
+    return { issue: null, scope: 'nodes', targets };
+  }
+  const selected = project.objects.filter((o) => editor.selection.has(o.id));
+  const vectors = selected.filter((o): o is VectorObject => o.kind === 'vector');
+  const targets = vectors
+    .filter((o) => !o.locked)
+    .map((object) => ({ object, refs: allSegments(object.paths) }))
+    .filter((t) => t.refs.length);
+  if (targets.length) return { issue: null, scope: 'shapes', targets };
+  if (vectors.some((o) => o.locked))
+    return none('shapes', 'Locked shapes cannot be changed. Unlock them first.');
+  if (selected.some((o) => o.kind === 'text'))
+    return none(
+      'shapes',
+      'Convert the text to a path first (right-click › Modify Text › Convert to Path), then invert what the laser skips.',
+    );
+  return none('shapes', 'Select a shape to invert what the laser skips.');
+}
+
+/**
+ * Invert Skip (Shift+D): every line the laser burned is skipped and every line it skipped burns,
+ * in one undo step; again turns it back. A plain shape becomes all skipped: it stays in the design,
+ * dashed, and leaves the job. With nodes picked only the lines between them change, and the nodes
+ * stay picked. Says why when nothing can be inverted, and that fill layers still fill.
+ */
+export function invertSkip(): void {
+  const { issue, targets } = skipInversion();
+  if (issue) {
+    toast.info(issue);
+    return;
+  }
+  const changed = commitMarks(targets, invertSkipped);
+  const project = editor.project;
+  const filled = project?.objects.some(
+    (o) =>
+      changed.has(o.id) &&
+      o.kind === 'vector' &&
+      hasSkips(o.paths) &&
+      project.layers.find((l) => l.id === o.layerId)?.mode === 'fill',
+  );
+  if (filled)
+    toast.info('Fill layers still fill the whole shape: skipped lines leave Cut and Score layers only.');
 }
