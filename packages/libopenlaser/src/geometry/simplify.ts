@@ -12,8 +12,45 @@ function distance(p: Vec2, a: Vec2, b: Vec2): number {
 /** Reduce nodes within a tolerance in transformed mm, retaining cubic segments.
  * Endpoints, the closed seam and turns of 45 degrees or more are retained.
  * The iterative algorithm avoids recursion limits on large imported paths.
+ * Stretches marked `skip` and stretches that burn simplify apart, so the nodes between them stay
+ * and no line changes from one to the other.
  */
 export function simplifyPath(path: PathData, tolerance: number, transform: Mat2D = IDENTITY): PathData {
+  if (!Number.isFinite(tolerance) || tolerance <= 0 || path.segments.length < 2) return path;
+  if (path.segments.some((s) => s.skip)) return simplifyStretches(path, tolerance, transform);
+  return simplifyWhole(path, tolerance, transform);
+}
+
+/** `simplifyPath` for a path with skipped segments: each run of one kind as an open path. */
+function simplifyStretches(path: PathData, tolerance: number, transform: Mat2D): PathData {
+  const last = path.segments.at(-1)!;
+  const implicit = path.closed && (last.to.x !== path.start.x || last.to.y !== path.start.y);
+  const segments: Segment[] = implicit ? [...path.segments, { type: 'L', to: path.start }] : path.segments;
+  const out: Segment[] = [];
+  let from = path.start;
+  for (let i = 0; i < segments.length;) {
+    const skip = !!segments[i].skip;
+    let j = i;
+    while (j < segments.length && !!segments[j].skip === skip) j++;
+    const run = simplifyWhole(
+      { start: from, segments: segments.slice(i, j), closed: false },
+      tolerance,
+      transform,
+    );
+    out.push(...run.segments.map((s): Segment => (skip ? { ...s, skip: true } : s)));
+    from = segments[j - 1].to;
+    i = j;
+  }
+  if (out.length === segments.length) return path;
+  // A loop of straight lines needs three corners, or it has folded into a line.
+  if (path.closed && out.length < 3 && out.every((s) => s.type === 'L')) return path;
+  // An implicit closing line stays implicit; a curve back to the start closes it explicitly.
+  const tail = out.at(-1)!;
+  if (implicit && tail.type === 'L' && !tail.skip) out.pop();
+  return { ...path, segments: out };
+}
+
+function simplifyWhole(path: PathData, tolerance: number, transform: Mat2D): PathData {
   if (!Number.isFinite(tolerance) || tolerance <= 0 || path.segments.length < 2) return path;
   if (path.segments.some((s) => s.type === 'C')) return simplifyCubics(path, tolerance, transform);
   const points = [path.start, ...path.segments.map((s) => s.to)];

@@ -761,17 +761,25 @@ from a depth model, focal points picked by hand, one cut layer per sheet. The li
   does not. The single field also shows 1 after the axes were scaled apart, and then scales the
   current size. Locked objects do not scale, so their factors stay.
 
-## Gaps between nodes
+## Skipped segments
 
-- **Delete Segment takes out the line between picked nodes.** In the Nodes tool, D (or
-  right-click › Delete Segment) deletes the line between the picked nodes in one undo step, so
-  the laser skips that stretch: a gap in a ring where a letter passes over it. Deleting nodes
-  could not do this, since a deleted node only joins its neighbours and the shape stays closed.
-- **Which stretch goes.** Two nodes on one path: the stretch between them. Neighbours lose the
-  segment between them; otherwise, round a closed path, the shorter way goes, measured on the bed,
+- **The laser skips a line; the design keeps it.** In the Nodes tool, D (or right-click › Skip
+  Segment) marks the line between the picked nodes `skip`, in one undo step: a gap in a ring where
+  a letter passes over it. The line stays on the canvas, faint and dashed, with its nodes, and
+  D again (Burn Segment) takes the mark off. An earlier build deleted the line instead; the owner
+  wants it kept and only left out of the job.
+- **Which stretch is marked.** Two nodes on one path: the stretch between them. Neighbours mark
+  the segment between them; otherwise, round a closed path, the shorter way, measured on the bed,
   so a gap can straddle a node of the shape's own (a circle's quarter nodes) without picking it.
-  Three or more nodes on one path: every segment between two picked neighbours goes. Each path
-  is worked on its own, so pairs picked on several shapes each get their gap in the same step.
-- **Ends stay put.** Nothing moves or is added: a closed path opens at the gap, an open path
-  splits in two, a path with every segment gone goes, and a shape with nothing left is removed.
-  Parametric shapes become plain paths, as with every node edit.
+  Three or more nodes on one path: every segment between two picked neighbours. Each path is
+  worked on its own, so pairs picked on several shapes are marked in the same step.
+- **The mark lives on the segment.** `Segment.skip` travels with the line through saving, node
+  moves, Join and Mirror. A node added on a skipped segment leaves both halves skipped; deleting
+  a node between two segments keeps the mark only if both had it. Simplify works on skipped and
+  burned stretches apart, so no line changes from one to the other. A closed path's implicit
+  closing line is written out as a segment to carry the mark. Boolean results are new outlines
+  and start with every line burning. Parametric shapes become plain paths, as with every node edit.
+- **Only line layers skip.** Cut and score layers burn each marked path as the open stretches
+  between its skipped segments (G-code, Ruida, LaserPecker, preview and estimates all come from
+  that toolpath), so those stretches take no kerf offset. A fill fills the area inside the whole
+  shape, which a skipped edge does not change. Prints show every line.

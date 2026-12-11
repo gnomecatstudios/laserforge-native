@@ -448,46 +448,54 @@ test('right-clicking a picked node offers Join Nodes', async ({ page }) => {
   await expect(page.getByTestId('path-node')).toHaveCount(11);
 });
 
-test('D deletes the line between two picked nodes, so the laser skips it, in one undo step', async ({
+test('D marks the line between two picked nodes for the laser to skip, and D again burns it', async ({
   page,
 }) => {
   const at = await leggedOutline(page);
   const segments = page.getByTestId('path-segment');
+  const skipped = page.locator('[data-testid="path-segment"][data-skip]');
   await expect(segments).toHaveCount(9);
   const floor = at(4, 0);
   const corner = at(10, 0);
   // One node picked: D says how to pick a second instead of doing anything.
   await page.mouse.click(floor.x, floor.y);
   await page.keyboard.press('d');
-  await expect(page.getByText('Pick two nodes to delete the line between them')).toBeVisible();
-  await expect(segments).toHaveCount(9);
+  await expect(page.getByText('Pick two nodes to skip the line between them')).toBeVisible();
+  await expect(skipped).toHaveCount(0);
 
-  // The floor between the two nodes goes: the outline opens there and keeps all nine nodes.
+  // The floor between the two nodes is skipped: it stays in the design, nodes and all.
   await shiftClick(page, corner);
   await expect(picked(page)).toHaveCount(2);
   await page.keyboard.press('d');
-  await expect(segments).toHaveCount(8);
+  await expect(skipped).toHaveCount(1);
+  await expect(segments).toHaveCount(9);
   await expect(page.getByTestId('path-node')).toHaveCount(9);
-  await expect(picked(page)).toHaveCount(0);
+  await expect(picked(page)).toHaveCount(2);
   await expect(page.getByTestId('status-bar')).toContainText('1 object');
 
-  // Right-click › Delete Segment cuts a second gap, along the top: the open path splits in two.
+  // The nodes stay picked, so the menu offers to burn it again.
+  await page.mouse.click(corner.x, corner.y, { button: 'right' });
+  const item = page.getByTestId('menu-skip-segment');
+  await expect(item).toContainText('Burn Segment');
+  await item.click();
+  await expect(skipped).toHaveCount(0);
+
+  // Right-click › Skip Segment along the top, then undo and redo it.
   const top = at(10, 10);
   const leg = at(6, 10);
   await page.mouse.click(top.x, top.y);
   await shiftClick(page, leg);
   await page.mouse.click(leg.x, leg.y, { button: 'right' });
-  const item = page.getByTestId('menu-delete-segment');
-  await expect(item).toBeEnabled();
+  await expect(item).toContainText('Skip Segment');
   await item.click();
-  await expect(segments).toHaveCount(7);
-  await expect(page.getByTestId('path-node')).toHaveCount(9);
-  await expect(page.getByTestId('status-bar')).toContainText('1 object');
-
+  await expect(skipped).toHaveCount(1);
   await page.keyboard.press('ControlOrMeta+z');
-  await expect(segments).toHaveCount(8);
+  await expect(skipped).toHaveCount(0);
   await page.keyboard.press('ControlOrMeta+z');
-  await expect(segments).toHaveCount(9);
+  await expect(skipped).toHaveCount(1);
   await page.keyboard.press('ControlOrMeta+Shift+z');
-  await expect(segments).toHaveCount(8);
+  await expect(skipped).toHaveCount(0);
+  await page.keyboard.press('ControlOrMeta+Shift+z');
+  await expect(skipped).toHaveCount(1);
+  await expect(segments).toHaveCount(9);
 });

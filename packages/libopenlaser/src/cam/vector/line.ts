@@ -1,6 +1,6 @@
 /** Line mode (SPEC §6.2): flatten paths, apply kerf offset to closed contours. */
 import { offsetRings } from '../../geometry/clipper';
-import { flattenPaths } from '../../geometry/path';
+import { burnedPaths, flattenPaths } from '../../geometry/path';
 import { pointInPolygon, ringBounds, rectContains, signedArea } from '../../geometry/polygon';
 import type { Polyline, Vec2 } from '../../geometry/types';
 import type { VectorObject } from '../../project/types';
@@ -8,6 +8,8 @@ import type { VectorObject } from '../../project/types';
 /**
  * Flattened polylines of all objects in document order (object order, then path order).
  * With a non-zero kerf, closed contours are offset per object (see `applyKerf`); open paths are kept.
+ * Segments marked `skip` are left out, so a closed path with one burns as the open stretches
+ * between them (and takes no kerf offset, as open paths do).
  */
 export function linePolylines(
   objects: readonly VectorObject[],
@@ -16,7 +18,7 @@ export function linePolylines(
 ): Polyline[] {
   const out: Polyline[] = [];
   for (const object of objects) {
-    const polylines = flattenPaths(object.paths, object.transform, tolerance).filter(
+    const polylines = flattenPaths(burnedPaths(object.paths), object.transform, tolerance).filter(
       (p) => p.points.length > 1,
     );
     out.push(...(kerfOffset === 0 ? polylines : applyKerf(polylines, kerfOffset)));

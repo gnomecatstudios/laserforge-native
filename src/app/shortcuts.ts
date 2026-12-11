@@ -7,7 +7,7 @@ import { groupSelection, ungroupSelection } from './group-actions';
 import { isTypingTarget, matches, ownsArrowKeys } from './lib/keys';
 import { editor } from './state/editor.svelte';
 import { pen } from './state/pen.svelte';
-import { deletePickedSegments, joinPickedNodes, nodeSelection } from './state/nodes.svelte';
+import { joinPickedNodes, nodeSelection, toggleSkipPickedSegments } from './state/nodes.svelte';
 import { canvas } from './state/canvas.svelte';
 import { preferences } from './state/preferences.svelte';
 import { connectedSession } from './machines/registry';
@@ -69,8 +69,8 @@ export const MIRROR_KEYS = { horizontal: 'Shift+H', vertical: 'Shift+V' } as con
 /** Nodes tool: join the two picked nodes with a line, or merge them when they meet. */
 export const JOIN_NODES_KEYS = 'J';
 
-/** Nodes tool: delete the line between the picked nodes, so the laser skips it. */
-export const DELETE_SEGMENT_KEYS = 'D';
+/** Nodes tool: the laser skips the line between the picked nodes, or burns it again. */
+export const SKIP_SEGMENT_KEYS = 'D';
 
 /** Import a drawing: like Import image (Ctrl+I), keeping only the pen or marker ink. */
 export const DRAWING_KEYS = 'Mod+Alt+I';
@@ -239,11 +239,11 @@ export const SHORTCUTS: Shortcut[] = [
     run: joinPickedNodes,
   },
   {
-    keys: [DELETE_SEGMENT_KEYS],
-    label: 'Delete the line between picked nodes (node tool)',
+    keys: [SKIP_SEGMENT_KEYS],
+    label: 'Laser skips the line between picked nodes, or burns it again (node tool)',
     group: 'Edit',
     when: () => hasSelection() && editor.tool === 'node',
-    run: deletePickedSegments,
+    run: toggleSkipPickedSegments,
   },
   {
     keys: ['Delete', 'Backspace'],

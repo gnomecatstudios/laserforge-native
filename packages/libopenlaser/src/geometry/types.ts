@@ -11,7 +11,12 @@ export interface Rect {
   maxY: number;
 }
 
-export type Segment = { type: 'L'; to: Vec2 } | { type: 'C'; c1: Vec2; c2: Vec2; to: Vec2 };
+/**
+ * One stretch of a path. `skip` marks a stretch the laser leaves out on line (cut and score)
+ * layers: it stays in the design, drawn dashed, and fills still fill the whole shape.
+ */
+export type Segment =
+  { type: 'L'; to: Vec2; skip?: boolean } | { type: 'C'; c1: Vec2; c2: Vec2; to: Vec2; skip?: boolean };
 
 export interface PathData {
   closed: boolean;

@@ -114,7 +114,8 @@ export function insertNode(paths: PathData[], pathIndex: number, index: number, 
   const from = index ? path.segments[index - 1].to : path.start;
   const lerp = (a: Vec2, b: Vec2): Vec2 => ({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t });
   let pieces: PathData['segments'];
-  if (segment.type === 'L') pieces = [{ type: 'L', to: lerp(from, segment.to) }, segment];
+  const skip = segment.skip ? { skip: true } : {};
+  if (segment.type === 'L') pieces = [{ type: 'L', to: lerp(from, segment.to), ...skip }, segment];
   else {
     const a = lerp(from, segment.c1),
       b = lerp(segment.c1, segment.c2),
@@ -123,8 +124,8 @@ export function insertNode(paths: PathData[], pathIndex: number, index: number, 
       e = lerp(b, c),
       point = lerp(d, e);
     pieces = [
-      { type: 'C', c1: a, c2: d, to: point },
-      { type: 'C', c1: e, c2: c, to: segment.to },
+      { type: 'C', c1: a, c2: d, to: point, ...skip },
+      { type: 'C', c1: e, c2: c, to: segment.to, ...skip },
     ];
   }
   return paths.map((p, i) =>
@@ -136,14 +137,19 @@ export function insertNode(paths: PathData[], pathIndex: number, index: number, 
 
 type Segment = PathData['segments'][number];
 
-/** Join two consecutive segments into one, keeping the outer curve handles. */
+/**
+ * Join two consecutive segments into one, keeping the outer curve handles. The joined segment is
+ * skipped only when both were: where one of them burned, it burns.
+ */
 function joinSegments(from: Vec2, a: Segment, b: Segment): Segment {
-  if (a.type === 'L' && b.type === 'L') return { type: 'L', to: b.to };
+  const skip = a.skip && b.skip ? { skip: true } : {};
+  if (a.type === 'L' && b.type === 'L') return { type: 'L', to: b.to, ...skip };
   return {
     type: 'C',
     c1: a.type === 'C' ? a.c1 : from,
     c2: b.type === 'C' ? b.c2 : b.to,
     to: b.to,
+    ...skip,
   };
 }
 
@@ -179,7 +185,7 @@ function run(chain: Chain, from: number, to: number): Segment[] {
 
 /** The same segment ending exactly at `to`, its end handle carried along. */
 function landOn(segment: Segment, to: Vec2): Segment {
-  if (segment.type === 'L') return { type: 'L', to };
+  if (segment.type === 'L') return { ...segment, to };
   const dx = to.x - segment.to.x,
     dy = to.y - segment.to.y;
   return { ...segment, c2: { x: segment.c2.x + dx, y: segment.c2.y + dy }, to };
@@ -193,7 +199,8 @@ function reversed(start: Vec2, segments: Segment[]): { start: Vec2; segments: Se
     segments: segments
       .map((s, k): Segment => {
         const to = anchors[k];
-        return s.type === 'L' ? { type: 'L', to } : { type: 'C', c1: s.c2, c2: s.c1, to };
+        const skip = s.skip ? { skip: true } : {};
+        return s.type === 'L' ? { type: 'L', to, ...skip } : { type: 'C', c1: s.c2, c2: s.c1, to, ...skip };
       })
       .reverse(),
   };
@@ -452,7 +459,7 @@ function simplifyPicked(path: PathData, picked: Set<number>, tolerance: number, 
   // An implicit closing line stays implicit; a curve back to the start closes it explicitly.
   const last = path.segments.at(-1);
   const explicit = last?.to.x === path.start.x && last?.to.y === path.start.y;
-  if (!explicit && loop.at(-1)!.type === 'L') loop = loop.slice(0, -1);
+  if (!explicit && loop.at(-1)!.type === 'L' && !loop.at(-1)!.skip) loop = loop.slice(0, -1);
   return { ...path, start: at(r), segments: loop };
 }
 
@@ -513,9 +520,9 @@ export function deleteNode(paths: PathData[], node: NodeRef): PathData[] {
     const joined = joinSegments(anchors[inIndex], segments[inIndex], segments[j]);
     const kept = segments.map((s, i) => (i === inIndex ? joined : s)).filter((_, i) => i !== j);
     const start = j === 0 ? anchors[1] : path.start;
-    // Keep an implicit closure implicit when the closing segment is still a straight line.
+    // Keep an implicit closure implicit when the closing segment is still a straight line that burns.
     const tail = kept.at(-1);
-    const result = !explicitClose && tail?.type === 'L' ? kept.slice(0, -1) : kept;
+    const result = !explicitClose && tail?.type === 'L' && !tail.skip ? kept.slice(0, -1) : kept;
     next = { ...path, start, segments: result };
   }
   return paths.map((p, i) => (i === node.path ? next : p));
@@ -575,40 +582,28 @@ function segmentsBetween(chain: Chain, picked: Set<number>, transform: Mat2D): S
   return gone;
 }
 
-/** A chain with segments `gone` taken out: the open pieces left either side of each gap. */
-function breakChain(chain: Chain, gone: Set<number>): PathData[] {
-  const m = chain.segments.length;
-  const pieces: PathData[] = [];
-  let piece: PathData | null = null;
-  // A closed chain is walked from just after a gap, so no piece wraps round its seam.
-  const first = chain.closed ? (Math.min(...gone) + 1) % m : 0;
-  for (let t = 0; t < m; t++) {
-    const k = (first + t) % m;
-    if (gone.has(k)) {
-      if (piece) pieces.push(piece);
-      piece = null;
-    } else if (piece) piece.segments.push(chain.segments[k]);
-    else piece = { start: chain.anchors[k], segments: [chain.segments[k]], closed: false };
-  }
-  if (piece) pieces.push(piece);
-  return pieces;
+/** A segment of a path by its place in the path's chain: `segment` k runs from anchor k to the next. */
+export interface SegmentRef {
+  path: number;
+  segment: number;
 }
 
 /**
- * Deletes the line between picked anchors, so the laser skips that stretch: a gap where one
- * outline passes over another, say. The ends either side of each gap stay where they were.
+ * The segments between picked anchors, for skipping (see `setSkipped`):
  *
- * - Two anchors on one path: the stretch between them goes. Neighbours lose the segment between
- *   them. Round a closed path the shorter way goes (measured on the bed through `transform`), so
- *   a gap can straddle a node of its own.
- * - Three or more on one path: every segment between two picked neighbours goes.
+ * - Two anchors on one path: the stretch between them. Neighbours give the segment between them.
+ *   Round a closed path the shorter way is taken (measured on the bed through `transform`), so a
+ *   stretch can straddle a node of its own.
+ * - Three or more on one path: every segment between two picked neighbours.
  *
- * Each path is worked on its own, so picks on several paths at once each make their own gaps. A
- * closed path opens; an open path splits in two at a gap; a path with every segment gone goes
- * entirely. Curve handles and unknown nodes are ignored. Returns `paths` itself when no segment
- * goes, and can return no paths at all.
+ * Each path is worked on its own. Curve handles and unknown nodes are ignored. A closed path's
+ * implicit closing line is the segment after its last anchor.
  */
-export function deleteSegments(paths: PathData[], nodes: NodeRef[], transform: Mat2D = IDENTITY): PathData[] {
+export function segmentsBetweenPicks(
+  paths: PathData[],
+  nodes: NodeRef[],
+  transform: Mat2D = IDENTITY,
+): SegmentRef[] {
   const picked = new Map<number, Set<number>>();
   for (const node of nodes) {
     const path = paths[node.path];
@@ -616,16 +611,49 @@ export function deleteSegments(paths: PathData[], nodes: NodeRef[], transform: M
     if (!picked.has(node.path)) picked.set(node.path, new Set());
     picked.get(node.path)!.add(node.index + 1);
   }
+  const out: SegmentRef[] = [];
+  for (const [index, anchors] of [...picked].sort((a, b) => a[0] - b[0])) {
+    const chain = chainOf(paths[index]);
+    if (anchors.size < 2 || chain.anchors.length < 2) continue;
+    for (const segment of [...segmentsBetween(chain, anchors, transform)].sort((a, b) => a - b))
+      out.push({ path: index, segment });
+  }
+  return out;
+}
+
+/** Whether the laser skips a segment. A closed path's implicit closing line always burns. */
+export function segmentSkipped(paths: PathData[], ref: SegmentRef): boolean {
+  return !!paths[ref.path]?.segments[ref.segment]?.skip;
+}
+
+/**
+ * Marks segments for the laser to skip (`skip`) or burn again. Nothing moves: the design keeps
+ * every line, and a skipped one is drawn dashed. A closed path's implicit closing line is written
+ * out as a segment of its own to carry the mark. Returns `paths` itself when nothing changes.
+ */
+export function setSkipped(paths: PathData[], refs: SegmentRef[], skip: boolean): PathData[] {
   let changed = false;
-  const next = paths.flatMap((path, i) => {
-    const anchors = picked.get(i);
-    if (!anchors || anchors.size < 2) return [path];
-    const chain = chainOf(path);
-    if (chain.anchors.length < 2) return [path];
-    const gone = segmentsBetween(chain, anchors, transform);
-    if (!gone.size) return [path];
+  const next = paths.map((path, i) => {
+    const mine = new Set(refs.filter((r) => r.path === i).map((r) => r.segment));
+    if (!mine.size) return path;
+    const count = path.segments.length;
+    const segments = [...path.segments];
+    let touched = false;
+    for (const k of mine) {
+      if (k === count && skip && chainOf(path).segments.length > count) {
+        segments.push({ type: 'L', to: path.start, skip: true });
+        touched = true;
+      } else if (k < count && !!segments[k].skip !== skip) {
+        const segment = { ...segments[k] };
+        if (skip) segment.skip = true;
+        else delete segment.skip;
+        segments[k] = segment;
+        touched = true;
+      }
+    }
+    if (!touched) return path;
     changed = true;
-    return breakChain(chain, gone);
+    return { ...path, segments };
   });
   return changed ? next : paths;
 }

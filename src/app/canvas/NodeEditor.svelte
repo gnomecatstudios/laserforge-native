@@ -170,8 +170,11 @@
             d={segmentDrawing(object, pi, index)}
             role="button"
             tabindex="0"
-            aria-label="Insert node on path {pi + 1}, segment {index + 1}"
+            aria-label="Insert node on path {pi + 1}, segment {index + 1}{path.segments[index]?.skip
+              ? ' (the laser skips it)'
+              : ''}"
             data-testid="path-segment"
+            data-skip={path.segments[index]?.skip ? '' : undefined}
             onpointerdown={(event) => addNode(object, pi, index, event)}
             onkeydown={(event) => {
               if (event.key === 'Enter' || event.key === ' ') {

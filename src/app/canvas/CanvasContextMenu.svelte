@@ -26,6 +26,7 @@
   import Grid3x3 from '@lucide/svelte/icons/grid-3x3';
   import Waypoints from '@lucide/svelte/icons/waypoints';
   import Unlink from '@lucide/svelte/icons/unlink';
+  import Link from '@lucide/svelte/icons/link';
   // Left-right mirror: a vertical axis with a triangle either side; top-bottom: a horizontal axis.
   import MirrorHorizontalIcon from '@lucide/svelte/icons/triangles-centerline-dashed-vertical';
   import MirrorVerticalIcon from '@lucide/svelte/icons/triangles-centerline-dashed-horizontal';
@@ -34,8 +35,8 @@
   import { ui } from '../state/ui.svelte';
   import { editor } from '../state/editor.svelte';
   import * as actions from '../edit-actions';
-  import { BOOLEAN_COMMANDS, DELETE_SEGMENT_KEYS, JOIN_NODES_KEYS, MIRROR_KEYS } from '../shortcuts';
-  import { deletePickedSegments, joinPickedNodes, nodeSelection } from '../state/nodes.svelte';
+  import { BOOLEAN_COMMANDS, JOIN_NODES_KEYS, MIRROR_KEYS, SKIP_SEGMENT_KEYS } from '../shortcuts';
+  import { joinPickedNodes, nodeSelection, toggleSkipPickedSegments } from '../state/nodes.svelte';
   import { formatCombo } from '../lib/keys';
   import { booleanSelection, booleanSelectionIssue } from '../unite';
   import { groupSelection, ungroupSelection, renameGroup } from '../group-actions';
@@ -68,12 +69,12 @@
   );
   const issue = $derived(open ? booleanSelectionIssue() : null);
   /**
-   * Nodes tool: Join Nodes and Delete Segment lead the menu, each greyed out with the reason until
-   * the picked nodes suit it.
+   * Nodes tool: Join Nodes and Skip Segment (Burn Segment once skipped) lead the menu, each greyed
+   * out with the reason until the picked nodes suit it.
    */
   const nodeTool = $derived(editor.tool === 'node' && editor.view === 'design');
   const joinIssue = $derived(open && nodeTool ? nodeSelection.joinIssue() : null);
-  const segmentIssue = $derived(open && nodeTool ? nodeSelection.segmentIssue() : null);
+  const skip = $derived(open && nodeTool ? nodeSelection.skipState() : null);
   /** Per operation: an image that comes first can only be cut down (Subtract, Intersect). */
   const operationIssue = (operation: BooleanOperation) => (open ? booleanSelectionIssue(operation) : null);
   /** Simplify works on unlocked vectors; images are traced from Edit image. */
@@ -176,14 +177,20 @@
         </ContextMenu.Item>
         <ContextMenu.Item
           class="ol-menu-item"
-          disabled={!!segmentIssue}
-          title={segmentIssue ?? 'Delete the line between the picked nodes, so the laser skips it.'}
-          onSelect={deletePickedSegments}
-          data-testid="menu-delete-segment"
+          disabled={!!skip?.issue}
+          title={skip?.issue ??
+            (skip?.burn
+              ? 'Burn the line between the picked nodes again.'
+              : 'The laser skips the line between the picked nodes. It stays in the design, dashed.')}
+          onSelect={toggleSkipPickedSegments}
+          data-testid="menu-skip-segment"
         >
-          <Unlink size={15} /><span>Delete Segment</span><span class="ol-menu-keys mono"
-            >{formatCombo(DELETE_SEGMENT_KEYS)}</span
-          >
+          {#if skip?.burn}
+            <Link size={15} /><span>Burn Segment</span>
+          {:else}
+            <Unlink size={15} /><span>Skip Segment</span>
+          {/if}
+          <span class="ol-menu-keys mono">{formatCombo(SKIP_SEGMENT_KEYS)}</span>
         </ContextMenu.Item>
         <ContextMenu.Separator class="ol-menu-sep" />
       {/if}

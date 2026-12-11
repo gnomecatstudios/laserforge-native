@@ -1,5 +1,5 @@
 /** Draws the bed, grid and design objects onto a 2D canvas in screen space. */
-import { multiply, translation } from 'libopenlaser/geometry';
+import { burnedPaths, hasSkips, multiply, skippedPaths, translation } from 'libopenlaser/geometry';
 import type { Mat2D, PathData, Rect, Vec2 } from 'libopenlaser/geometry';
 import type { ImageObject, Layer, Project, SceneObject, TextObject } from 'libopenlaser/project';
 import {
@@ -67,6 +67,42 @@ export function objectPath(object: Pick<OutlinedObject, 'paths'>): Path2D {
     pathCache.set(object.paths, path);
   }
   return path;
+}
+
+/** What burns and what the laser skips of each paths array, worked out once per array. */
+const splitCache = new WeakMap<PathData[], { burned: PathData[]; skipped: PathData[] }>();
+
+function splitBySkip(paths: PathData[]): { burned: PathData[]; skipped: PathData[] } {
+  let split = splitCache.get(paths);
+  if (!split) {
+    split = { burned: burnedPaths(paths), skipped: skippedPaths(paths) };
+    splitCache.set(paths, split);
+  }
+  return split;
+}
+
+/**
+ * Strokes an object's outline: solid where it burns, faint and dashed where segments are marked
+ * for the laser to skip, so the design keeps every line and still shows what will burn.
+ */
+function strokeOutline(
+  ctx: CanvasRenderingContext2D,
+  object: Pick<OutlinedObject, 'paths' | 'transform'>,
+  view: View,
+  bed: BedFrame,
+  whole: Path2D,
+): void {
+  if (!hasSkips(object.paths)) {
+    ctx.stroke(whole);
+    return;
+  }
+  const { burned, skipped } = splitBySkip(object.paths);
+  ctx.stroke(screenPath({ paths: burned, transform: object.transform }, view, bed));
+  ctx.save();
+  ctx.globalAlpha *= 0.55;
+  ctx.setLineDash([5, 4]);
+  ctx.stroke(screenPath({ paths: skipped, transform: object.transform }, view, bed));
+  ctx.restore();
 }
 
 /** The object's path in screen space, so strokes keep a constant pixel width. */
@@ -191,7 +227,7 @@ export function drawObjects(
       }
       ctx.strokeStyle = ink;
       ctx.lineWidth = layer.mode === 'line' ? 1.4 : 1;
-      ctx.stroke(path);
+      strokeOutline(ctx, object, view, bed, path);
     } else if (object.kind === 'image') {
       const top =
         captionAt.get(`${object.transform.join(' ')} ${object.width} ${object.height}`) === object.id;

@@ -13,11 +13,14 @@ import {
   anchorPoint,
   anchorsAt,
   deleteNodes,
-  deleteSegments,
   joinNodes,
   pathNodes,
+  segmentSkipped,
+  segmentsBetweenPicks,
+  setSkipped,
   simplifyNodes,
   type NodeRef,
+  type SegmentRef,
 } from '../canvas/node-edit';
 
 export interface PickedNode {
@@ -150,43 +153,57 @@ class NodeSelection {
     return null;
   }
 
-  /** The paths of each object that loses a segment between its picked nodes (see `deleteSegments`). */
-  private segmentChanges(): Map<string, VectorObject['paths']> {
-    const changes = new Map<string, VectorObject['paths']>();
-    for (const { object, nodes } of this.targets()) {
-      const paths = deleteSegments(object.paths, nodes, object.transform);
-      if (paths !== object.paths) changes.set(object.id, paths);
-    }
-    return changes;
-  }
-
-  /** Why no segment can be deleted between the picked nodes, or null when one can. */
-  segmentIssue(): string | null {
-    if (this.targets().reduce((count, t) => count + t.nodes.length, 0) < 2)
-      return 'Pick two nodes to delete the line between them: click one, then Shift+click the other.';
-    if (!this.segmentChanges().size)
-      return 'Pick two nodes on the same line, or nodes next to each other, to delete the line between them.';
-    return null;
+  /** The segments between the picked nodes of each object (see `segmentsBetweenPicks`). */
+  private skipTargets(): { object: VectorObject; refs: SegmentRef[] }[] {
+    return this.targets()
+      .map(({ object, nodes }) => ({
+        object,
+        refs: segmentsBetweenPicks(object.paths, nodes, object.transform),
+      }))
+      .filter((t) => t.refs.length);
   }
 
   /**
-   * Delete the line between the picked nodes in one undo step, so the laser skips it (see
-   * `deleteSegments`). A shape left with no line goes too. Returns why nothing was deleted, or null.
+   * What D does with the picked nodes: `issue` says why it can do nothing, and `burn` is true
+   * when every line between them is skipped already, so D burns it again.
    */
-  deleteSegments(): string | null {
-    const issue = this.segmentIssue();
+  skipState(): { issue: string | null; burn: boolean } {
+    if (this.targets().reduce((count, t) => count + t.nodes.length, 0) < 2)
+      return {
+        issue: 'Pick two nodes to skip the line between them: click one, then Shift+click the other.',
+        burn: false,
+      };
+    const targets = this.skipTargets();
+    if (!targets.length)
+      return {
+        issue: 'Pick two nodes on the same line, or nodes next to each other, to skip the line between them.',
+        burn: false,
+      };
+    const burn = targets.every(({ object, refs }) => refs.every((r) => segmentSkipped(object.paths, r)));
+    return { issue: null, burn };
+  }
+
+  /**
+   * The laser skips the line between the picked nodes, or burns it again when all of it is
+   * skipped already, in one undo step (see `setSkipped`). The line stays in the design, drawn
+   * dashed, and the nodes stay picked, so D again undoes it. Returns why nothing changed, or null.
+   */
+  toggleSkip(): string | null {
+    const { issue, burn } = this.skipState();
     if (issue) return issue;
-    const changes = this.segmentChanges();
-    const emptied = new Set([...changes].filter(([, paths]) => !paths.length).map(([id]) => id));
+    const changes = new Map<string, VectorObject['paths']>();
+    for (const { object, refs } of this.skipTargets()) {
+      const paths = setSkipped(object.paths, refs, !burn);
+      if (paths !== object.paths) changes.set(object.id, paths);
+    }
+    if (!changes.size) return null;
     editor.sealHistory();
     editor.commit((p) => {
       let next = p;
-      for (const [id, paths] of changes)
-        if (paths.length) next = updateObject(next, id, { paths, shape: undefined });
-      return emptied.size ? removeObjects(next, emptied) : next;
+      for (const [id, paths] of changes) next = updateObject(next, id, { paths, shape: undefined });
+      return next;
     });
     editor.sealHistory();
-    this.picked = [];
     return null;
   }
 
@@ -242,8 +259,8 @@ export function joinPickedNodes(): void {
   if (issue) toast.info(issue);
 }
 
-/** Delete the line between the picked nodes (D), saying why when there is none. */
-export function deletePickedSegments(): void {
-  const issue = nodeSelection.deleteSegments();
+/** Skip the line between the picked nodes, or burn it again (D), saying why when there is none. */
+export function toggleSkipPickedSegments(): void {
+  const issue = nodeSelection.toggleSkip();
   if (issue) toast.info(issue);
 }
