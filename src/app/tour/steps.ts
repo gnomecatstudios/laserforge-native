@@ -242,7 +242,7 @@ export const TOUR_STEPS: TourStep[] = [
     body: 'Draw shapes, then move, scale and rotate by hand or by number.',
     art: 'design',
     points: [
-      { icon: Spline, text: 'Draw and edit paths and curve handles; simplify polyline and Bézier nodes' },
+      { icon: Spline, text: 'Draw and edit paths and curve handles; simplify nodes or cut gaps (D)' },
       {
         icon: MousePointerClick,
         text: 'Right-click for clipboard actions and Union, Subtract, Intersect or XOR',

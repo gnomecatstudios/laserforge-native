@@ -13,6 +13,7 @@ import {
   anchorPoint,
   anchorsAt,
   deleteNodes,
+  deleteSegments,
   joinNodes,
   pathNodes,
   simplifyNodes,
@@ -149,6 +150,46 @@ class NodeSelection {
     return null;
   }
 
+  /** The paths of each object that loses a segment between its picked nodes (see `deleteSegments`). */
+  private segmentChanges(): Map<string, VectorObject['paths']> {
+    const changes = new Map<string, VectorObject['paths']>();
+    for (const { object, nodes } of this.targets()) {
+      const paths = deleteSegments(object.paths, nodes, object.transform);
+      if (paths !== object.paths) changes.set(object.id, paths);
+    }
+    return changes;
+  }
+
+  /** Why no segment can be deleted between the picked nodes, or null when one can. */
+  segmentIssue(): string | null {
+    if (this.targets().reduce((count, t) => count + t.nodes.length, 0) < 2)
+      return 'Pick two nodes to delete the line between them: click one, then Shift+click the other.';
+    if (!this.segmentChanges().size)
+      return 'Pick two nodes on the same line, or nodes next to each other, to delete the line between them.';
+    return null;
+  }
+
+  /**
+   * Delete the line between the picked nodes in one undo step, so the laser skips it (see
+   * `deleteSegments`). A shape left with no line goes too. Returns why nothing was deleted, or null.
+   */
+  deleteSegments(): string | null {
+    const issue = this.segmentIssue();
+    if (issue) return issue;
+    const changes = this.segmentChanges();
+    const emptied = new Set([...changes].filter(([, paths]) => !paths.length).map(([id]) => id));
+    editor.sealHistory();
+    editor.commit((p) => {
+      let next = p;
+      for (const [id, paths] of changes)
+        if (paths.length) next = updateObject(next, id, { paths, shape: undefined });
+      return emptied.size ? removeObjects(next, emptied) : next;
+    });
+    editor.sealHistory();
+    this.picked = [];
+    return null;
+  }
+
   /**
    * The picked nodes simplified within `tolerance` mm (see `simplifyNodes`), without changing
    * anything: each object with picked nodes, its paths after, and how many of its anchors go.
@@ -198,5 +239,11 @@ export const nodeSelection = new NodeSelection();
 /** Join the picked nodes (J), saying why when they can't be. */
 export function joinPickedNodes(): void {
   const issue = nodeSelection.join();
+  if (issue) toast.info(issue);
+}
+
+/** Delete the line between the picked nodes (D), saying why when there is none. */
+export function deletePickedSegments(): void {
+  const issue = nodeSelection.deleteSegments();
   if (issue) toast.info(issue);
 }

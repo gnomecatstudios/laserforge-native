@@ -760,3 +760,18 @@ from a depth model, focal points picked by hand, one cut layer per sheet. The li
   selection, or a size change made another way (handles, W and H, undo), shows 1 again; a move
   does not. The single field also shows 1 after the axes were scaled apart, and then scales the
   current size. Locked objects do not scale, so their factors stay.
+
+## Gaps between nodes
+
+- **Delete Segment takes out the line between picked nodes.** In the Nodes tool, D (or
+  right-click › Delete Segment) deletes the line between the picked nodes in one undo step, so
+  the laser skips that stretch: a gap in a ring where a letter passes over it. Deleting nodes
+  could not do this, since a deleted node only joins its neighbours and the shape stays closed.
+- **Which stretch goes.** Two nodes on one path: the stretch between them. Neighbours lose the
+  segment between them; otherwise, round a closed path, the shorter way goes, measured on the bed,
+  so a gap can straddle a node of the shape's own (a circle's quarter nodes) without picking it.
+  Three or more nodes on one path: every segment between two picked neighbours goes. Each path
+  is worked on its own, so pairs picked on several shapes each get their gap in the same step.
+- **Ends stay put.** Nothing moves or is added: a closed path opens at the gap, an open path
+  splits in two, a path with every segment gone goes, and a shape with nothing left is removed.
+  Parametric shapes become plain paths, as with every node edit.

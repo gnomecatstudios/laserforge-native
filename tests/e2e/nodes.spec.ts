@@ -447,3 +447,47 @@ test('right-clicking a picked node offers Join Nodes', async ({ page }) => {
   await expect(page.getByText('Those nodes are already joined.')).toBeVisible();
   await expect(page.getByTestId('path-node')).toHaveCount(11);
 });
+
+test('D deletes the line between two picked nodes, so the laser skips it, in one undo step', async ({
+  page,
+}) => {
+  const at = await leggedOutline(page);
+  const segments = page.getByTestId('path-segment');
+  await expect(segments).toHaveCount(9);
+  const floor = at(4, 0);
+  const corner = at(10, 0);
+  // One node picked: D says how to pick a second instead of doing anything.
+  await page.mouse.click(floor.x, floor.y);
+  await page.keyboard.press('d');
+  await expect(page.getByText('Pick two nodes to delete the line between them')).toBeVisible();
+  await expect(segments).toHaveCount(9);
+
+  // The floor between the two nodes goes: the outline opens there and keeps all nine nodes.
+  await shiftClick(page, corner);
+  await expect(picked(page)).toHaveCount(2);
+  await page.keyboard.press('d');
+  await expect(segments).toHaveCount(8);
+  await expect(page.getByTestId('path-node')).toHaveCount(9);
+  await expect(picked(page)).toHaveCount(0);
+  await expect(page.getByTestId('status-bar')).toContainText('1 object');
+
+  // Right-click › Delete Segment cuts a second gap, along the top: the open path splits in two.
+  const top = at(10, 10);
+  const leg = at(6, 10);
+  await page.mouse.click(top.x, top.y);
+  await shiftClick(page, leg);
+  await page.mouse.click(leg.x, leg.y, { button: 'right' });
+  const item = page.getByTestId('menu-delete-segment');
+  await expect(item).toBeEnabled();
+  await item.click();
+  await expect(segments).toHaveCount(7);
+  await expect(page.getByTestId('path-node')).toHaveCount(9);
+  await expect(page.getByTestId('status-bar')).toContainText('1 object');
+
+  await page.keyboard.press('ControlOrMeta+z');
+  await expect(segments).toHaveCount(8);
+  await page.keyboard.press('ControlOrMeta+z');
+  await expect(segments).toHaveCount(9);
+  await page.keyboard.press('ControlOrMeta+Shift+z');
+  await expect(segments).toHaveCount(8);
+});

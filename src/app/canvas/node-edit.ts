@@ -1,6 +1,7 @@
 import {
   apply,
   applyLinear,
+  cubicPoint,
   IDENTITY,
   invert,
   simplifyPath,
@@ -518,4 +519,113 @@ export function deleteNode(paths: PathData[], node: NodeRef): PathData[] {
     next = { ...path, start, segments: result };
   }
   return paths.map((p, i) => (i === node.path ? next : p));
+}
+
+/** How far a run of a chain's segments reaches on the bed, through `transform`. */
+function stretchLength(chain: Chain, run: number[], transform: Mat2D): number {
+  let total = 0;
+  for (const k of run) {
+    const from = apply(transform, chain.anchors[k]);
+    const segment = chain.segments[k];
+    const to = apply(transform, segment.to);
+    if (segment.type === 'L') {
+      total += Math.hypot(to.x - from.x, to.y - from.y);
+      continue;
+    }
+    // An affine map of a cubic is the cubic of the mapped points, so sample it on the bed.
+    const c1 = apply(transform, segment.c1),
+      c2 = apply(transform, segment.c2);
+    let last = from;
+    for (let step = 1; step <= 32; step++) {
+      const point = cubicPoint(from, c1, c2, to, step / 32);
+      total += Math.hypot(point.x - last.x, point.y - last.y);
+      last = point;
+    }
+  }
+  return total;
+}
+
+/** The segments from chain position `from` forward to `to`, as segment numbers. */
+function runIndices(chain: Chain, from: number, to: number): number[] {
+  const out: number[] = [];
+  for (let k = from; k !== to; k = (k + 1) % chain.anchors.length) out.push(k);
+  return out;
+}
+
+/** Which segments of one chain go, for its picked anchors (chain positions). */
+function segmentsBetween(chain: Chain, picked: Set<number>, transform: Mat2D): Set<number> {
+  const n = chain.anchors.length;
+  if (picked.size === 2) {
+    const [i, j] = [...picked].sort((a, b) => a - b);
+    const forward = runIndices(chain, i, j);
+    if (!chain.closed) return new Set(forward);
+    // Round a closed path there are two ways from one node to the other. Neighbours mean the
+    // segment between them; otherwise the shorter way goes, the gap rather than the rest.
+    const back = runIndices(chain, j, i);
+    if (forward.length === 1 && back.length !== 1) return new Set(forward);
+    if (back.length === 1 && forward.length !== 1) return new Set(back);
+    return new Set(
+      stretchLength(chain, forward, transform) <= stretchLength(chain, back, transform) ? forward : back,
+    );
+  }
+  const gone = new Set<number>();
+  chain.segments.forEach((_, k) => {
+    if (picked.has(k) && picked.has((k + 1) % n)) gone.add(k);
+  });
+  return gone;
+}
+
+/** A chain with segments `gone` taken out: the open pieces left either side of each gap. */
+function breakChain(chain: Chain, gone: Set<number>): PathData[] {
+  const m = chain.segments.length;
+  const pieces: PathData[] = [];
+  let piece: PathData | null = null;
+  // A closed chain is walked from just after a gap, so no piece wraps round its seam.
+  const first = chain.closed ? (Math.min(...gone) + 1) % m : 0;
+  for (let t = 0; t < m; t++) {
+    const k = (first + t) % m;
+    if (gone.has(k)) {
+      if (piece) pieces.push(piece);
+      piece = null;
+    } else if (piece) piece.segments.push(chain.segments[k]);
+    else piece = { start: chain.anchors[k], segments: [chain.segments[k]], closed: false };
+  }
+  if (piece) pieces.push(piece);
+  return pieces;
+}
+
+/**
+ * Deletes the line between picked anchors, so the laser skips that stretch: a gap where one
+ * outline passes over another, say. The ends either side of each gap stay where they were.
+ *
+ * - Two anchors on one path: the stretch between them goes. Neighbours lose the segment between
+ *   them. Round a closed path the shorter way goes (measured on the bed through `transform`), so
+ *   a gap can straddle a node of its own.
+ * - Three or more on one path: every segment between two picked neighbours goes.
+ *
+ * Each path is worked on its own, so picks on several paths at once each make their own gaps. A
+ * closed path opens; an open path splits in two at a gap; a path with every segment gone goes
+ * entirely. Curve handles and unknown nodes are ignored. Returns `paths` itself when no segment
+ * goes, and can return no paths at all.
+ */
+export function deleteSegments(paths: PathData[], nodes: NodeRef[], transform: Mat2D = IDENTITY): PathData[] {
+  const picked = new Map<number, Set<number>>();
+  for (const node of nodes) {
+    const path = paths[node.path];
+    if (!path || node.control || node.index < -1 || node.index > anchorCount(path) - 2) continue;
+    if (!picked.has(node.path)) picked.set(node.path, new Set());
+    picked.get(node.path)!.add(node.index + 1);
+  }
+  let changed = false;
+  const next = paths.flatMap((path, i) => {
+    const anchors = picked.get(i);
+    if (!anchors || anchors.size < 2) return [path];
+    const chain = chainOf(path);
+    if (chain.anchors.length < 2) return [path];
+    const gone = segmentsBetween(chain, anchors, transform);
+    if (!gone.size) return [path];
+    changed = true;
+    return breakChain(chain, gone);
+  });
+  return changed ? next : paths;
 }
