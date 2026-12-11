@@ -792,3 +792,19 @@ from a depth model, focal points picked by hand, one cut layer per sheet. The li
   line written out, so a plain shape becomes all skipped: a guide kept in the design, dashed, that
   leaves the job. Locked shapes are left alone, and text must be converted to a path first, since
   its outlines are rebuilt from the font. On a fill layer a toast says the shape still fills.
+
+## Stepping through all layers at once
+
+- **A switch beside the preview slider.** In order steps through the job as it runs, one layer
+  after another. All layers steps every layer at the same time: each is drawn to the same share of
+  its own moves, so they start and finish together and the slider's steps are the longest layer's
+  moves. A laser head marks where each layer has got, and the readout shows the layer count and
+  the share in place of the line count. The switch keeps the slider where it was on its track.
+- **Layers, not passes or stretches.** A layer's moves run from its first G-code line to the next
+  layer's (`layerStarts`); a layer the job comes back to carries on in its next stretch. The job's
+  opening moves go with the first layer and its closing moves (the return home) with the last.
+  All layers needs two layers or more, so it is off for one-layer jobs and G-code files, which
+  have no layers. The choice lasts for the session.
+- **Drawn from the same chunks.** Chunks a layer's shown moves cover whole still come from the
+  cached `Path2D`s; only the partly shown chunks are rebuilt, so a large job steps as fast as it
+  does in order.

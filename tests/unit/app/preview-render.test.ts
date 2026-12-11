@@ -1,5 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { bucketOf, headAt, mix, moveIndexForLine, POWER_BUCKETS } from '$app/canvas/preview-render';
+import {
+  bucketOf,
+  headAt,
+  layerProgress,
+  layerSpans,
+  layerSteps,
+  mix,
+  moveIndexForLine,
+  POWER_BUCKETS,
+} from '$app/canvas/preview-render';
 import type { MoveList } from 'libopenlaser/cam';
 
 function moves(lines: number[]): MoveList {
@@ -42,5 +51,67 @@ describe('preview helpers', () => {
 
   it('mixes colors', () => {
     expect(mix('#000000', '#ffffff', 0.5)).toBe('rgb(128, 128, 128)');
+  });
+});
+
+describe('stepping through all layers at once', () => {
+  // Lines 0–1 are the header, then layer a (lines 2–5), b (6–7) and a again (8–9); line 10 ends it.
+  const m = moves([2, 3, 4, 5, 6, 7, 8, 9, 10]);
+  const starts = [
+    { layerId: 'a', line: 2 },
+    { layerId: 'b', line: 6 },
+    { layerId: 'a', line: 8 },
+  ];
+
+  it('groups each layer’s moves, in the order the layers first run', () => {
+    const spans = layerSpans(m, starts);
+    expect(spans).toEqual([
+      {
+        layerId: 'a',
+        ranges: [
+          [0, 4],
+          [6, 9],
+        ],
+        count: 7,
+      },
+      { layerId: 'b', ranges: [[4, 6]], count: 2 },
+    ]);
+    expect(layerSpans(m, starts)).toBe(spans);
+    expect(layerSteps(spans)).toBe(7);
+  });
+
+  it('has no layers for a G-code file', () => {
+    expect(layerSpans(m, [])).toEqual([]);
+    expect(layerSteps([])).toBe(0);
+  });
+
+  it('draws every layer to the same share of its moves', () => {
+    const spans = layerSpans(m, starts);
+    expect(layerProgress(spans, 0, 7)).toEqual({ ranges: [], heads: [] });
+    // Halfway: 4 of a's 7 moves (rounded) and 1 of b's 2.
+    expect(layerProgress(spans, 3.5, 7)).toEqual({
+      ranges: [
+        [0, 4],
+        [4, 5],
+      ],
+      heads: [4, 5],
+    });
+    // A layer that comes back carries on in its next stretch.
+    expect(layerProgress(spans, 6, 7)).toEqual({
+      ranges: [
+        [0, 4],
+        [4, 6],
+        [6, 8],
+      ],
+      heads: [8, 6],
+    });
+    expect(layerProgress(spans, 7, 7)).toEqual({
+      ranges: [
+        [0, 4],
+        [4, 6],
+        [6, 9],
+      ],
+      heads: [9, 6],
+    });
   });
 });

@@ -94,7 +94,7 @@
       icon: Play,
       title: 'Preview and export',
       items: [
-        'Preview shows burns shaded by power and travel moves dashed. Press play or drag the slider.',
+        'Preview shows burns shaded by power and travel moves dashed. Press play or drag the slider. In order steps through the job as it runs; All layers steps every layer at once, each drawn to the same share of its moves.',
         'The time is an estimate based on your machine’s acceleration settings.',
         'Export G-code (the G-code icon at the end of the toolbar, or Menu → Export G-code) saves a file for SD cards or other senders.',
         'Pricing, in the side panel in Preview, works out how many pieces fit on a sheet, what each costs to make, a suggested retail price after markup and fees, the profit, and what you earn per hour. Name it and Save to keep it as a product; products stay in this browser.',

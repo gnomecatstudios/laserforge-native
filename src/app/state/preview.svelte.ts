@@ -15,6 +15,7 @@ import type { YAxisMapping } from 'libopenlaser/project';
 import type { CompileResult } from '$lib/workers/protocol';
 import { reportError } from '$lib/ui/errors';
 import { compileInWorker, SupersededError } from '../lib/cam-client';
+import { layerSpans, layerSteps, type LayerSpan } from '../canvas/preview-render';
 import { editor } from './editor.svelte';
 import { machine } from './machine.svelte';
 import { preferences } from './preferences.svelte';
@@ -43,9 +44,14 @@ class Preview {
   result = $state.raw<CompileResult | null>(null);
   compiling = $state(false);
   error = $state<string | null>(null);
-  /** Moves shown, from 0 to moves.count. Null shows the whole job. */
+  /**
+   * Scrubber position, from 0 to `steps`: moves shown in run order, or, stepping through all
+   * layers at once, how far every layer has got. Null shows the whole job.
+   */
   scrub = $state<number | null>(null);
   playing = $state(false);
+  /** Step through all layers at once rather than one after another in run order. */
+  allLayers = $state(false);
   private compiledFor: unknown = null;
   private timer: ReturnType<typeof setTimeout> | null = null;
   private inflight: Promise<CompileResult | null> | null = null;
@@ -108,6 +114,34 @@ class Preview {
       warnings: r.warnings,
       yAxis: r.yAxis,
     };
+  }
+
+  /** Each layer's moves in the job, in the order the layers first run; empty for G-code files. */
+  get layerSpans(): LayerSpan[] {
+    const source = this.source;
+    return source ? layerSpans(source.moves, source.layerStarts) : [];
+  }
+
+  /** Whether the scrubber steps through all layers at once: asked for, with two layers or more. */
+  get steppingLayers(): boolean {
+    return this.allLayers && this.layerSpans.length > 1;
+  }
+
+  /** Scrubber positions: moves in run order, or the longest layer's moves when stepping all layers. */
+  get steps(): number {
+    if (this.steppingLayers) return layerSteps(this.layerSpans);
+    return this.source?.moves.count ?? 0;
+  }
+
+  /** Switches how the scrubber steps, keeping it at the same point along its track. */
+  setAllLayers(on: boolean): void {
+    if (on === this.allLayers) return;
+    const before = this.steps;
+    const at = this.scrub;
+    this.playing = false;
+    this.allLayers = on;
+    const after = this.steps;
+    if (at !== null) this.scrub = before > 0 ? Math.round((at / before) * after) : null;
   }
 
   /** Schedules a background compile (called by an effect while Preview is visible). */

@@ -42,7 +42,7 @@
   import { SNAP_PX, snapMove, translateRect, type Guide } from './guides';
   import { gridStep, snapHandle, snapPoint } from './grid';
   import { hitObject } from './hit-test';
-  import { drawPreview, headAt, previewGeometry } from './preview-render';
+  import { drawPreview, drawPreviewRanges, headAt, layerProgress, previewGeometry } from './preview-render';
   import {
     angleAround,
     handlesFor,
@@ -238,7 +238,15 @@
       preferences.value.snapToGrid,
       canvas.snapCursor,
     ];
-    void [preview.result, preview.scrub, machine.headPosition, machine.jobOffset, hoverHandle, highlighted];
+    void [
+      preview.result,
+      preview.scrub,
+      preview.allLayers,
+      machine.headPosition,
+      machine.jobOffset,
+      hoverHandle,
+      highlighted,
+    ];
     invalidate();
   });
 
@@ -272,15 +280,22 @@
     if (editor.view === 'preview' || editor.gcode) {
       if (moves) {
         const geometry = previewGeometry(moves);
-        const upTo = preview.scrub ?? moves.count;
-        drawPreview(ctx, geometry, upTo, canvas.view, bed, {
-          burnLow: palette.signalSoft,
-          burnHigh: palette.signal,
-          travel: palette.beam,
-        });
-        if (preview.scrub !== null) {
-          const at = headAt(moves, upTo);
-          if (at) drawLaserHead(ctx, bedToScreen(canvas.view, bed, at), palette);
+        const colors = { burnLow: palette.signalSoft, burnHigh: palette.signal, travel: palette.beam };
+        if (preview.scrub !== null && preview.steppingLayers) {
+          // All layers at once: each layer drawn to the same share, with a head on each.
+          const { ranges, heads } = layerProgress(preview.layerSpans, preview.scrub, preview.steps);
+          drawPreviewRanges(ctx, geometry, ranges, canvas.view, bed, colors);
+          for (const index of heads) {
+            const at = headAt(moves, index);
+            if (at) drawLaserHead(ctx, bedToScreen(canvas.view, bed, at), palette);
+          }
+        } else {
+          const upTo = preview.scrub ?? moves.count;
+          drawPreview(ctx, geometry, upTo, canvas.view, bed, colors);
+          if (preview.scrub !== null) {
+            const at = headAt(moves, upTo);
+            if (at) drawLaserHead(ctx, bedToScreen(canvas.view, bed, at), palette);
+          }
         }
       }
     } else if (project) {

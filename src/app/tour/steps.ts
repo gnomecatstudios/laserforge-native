@@ -280,7 +280,7 @@ export const TOUR_STEPS: TourStep[] = [
   {
     id: 'preview',
     title: 'See the job before it burns',
-    body: 'Preview draws every move. Play it or scrub through it line by line.',
+    body: 'Preview draws every move. Play it or scrub through it line by line, or all layers at once.',
     art: 'preview',
     points: [
       { icon: Play, text: 'Burns shaded by power, travel dashed' },

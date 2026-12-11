@@ -68,6 +68,50 @@ test('previews the job and scrubs through it', async ({ page }) => {
   await expect(page.getByTestId('preview-lines')).toContainText('/');
 });
 
+test('steps through all layers at once', async ({ page }) => {
+  await newProject(page);
+  await page.getByTestId('tool-rect').click();
+  await dragOnCanvas(page, [0.2, 0.2], [0.3, 0.3]);
+  await page.getByTestId('view-preview').click();
+  const lines = page.getByTestId('preview-lines');
+  await expect(lines).not.toContainText('0 / 0', { timeout: 15_000 });
+  // One layer runs the same either way.
+  await expect(page.getByTestId('preview-step-all-layers')).toBeDisabled();
+
+  // A second layer, with an ellipse on it.
+  await page.getByTestId('view-design').click();
+  await page.getByTestId('tool-ellipse').click();
+  await dragOnCanvas(page, [0.5, 0.5], [0.6, 0.6]);
+  await page.getByTestId('new-layer').click();
+  await page.getByRole('menuitem', { name: 'Fill layer' }).click();
+  const rows = page.getByTestId('layer-row');
+  await expect(rows).toHaveCount(2);
+  await rows.nth(1).hover();
+  await rows
+    .nth(1)
+    .getByRole('button', { name: /Move selection to/ })
+    .click();
+  await expect(rows.nth(1).getByTestId('object-row')).toHaveCount(1);
+
+  await page.getByTestId('view-preview').click();
+  const all = page.getByTestId('preview-step-all-layers');
+  await expect(all).toBeEnabled({ timeout: 15_000 });
+  await all.click();
+  await expect(all).toHaveAttribute('aria-pressed', 'true');
+  await expect(lines).toHaveText('2 layers · 100% each');
+  const scrubber = page.getByTestId('preview-scrubber');
+  const steps = Number(await scrubber.getAttribute('max'));
+  expect(steps).toBeGreaterThan(0);
+  await scrubber.fill(String(Math.round(steps / 2)));
+  await expect(lines).toHaveText(/^2 layers · (49|50|51)% each$/);
+
+  // Back to run order: the slider stays where it was and counts lines again.
+  await page.getByTestId('preview-step-in-order').click();
+  await expect(page.getByTestId('preview-step-in-order')).toHaveAttribute('aria-pressed', 'true');
+  await expect(lines).toContainText(' lines');
+  await expect(lines).not.toContainText('0 / ');
+});
+
 test('keyboard shortcuts stay out of text fields', async ({ page }) => {
   await newProject(page);
   await page.getByTestId('tool-rect').click();

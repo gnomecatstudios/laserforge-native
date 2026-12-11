@@ -102,7 +102,7 @@ Laser Forge designs, previews and runs jobs on GRBL laser engravers and cutters.
 - **Exact placement** with X, Y, W, H and angle fields, scale multipliers (×2 doubles the selection, ×0.5 halves it), a 9-point anchor, smart guides that snap dragged art to other objects and the bed, and snap to grid (G) at a spacing you choose in mm or inches.
 - **Millimetres or inches**, chosen in Preferences. Projects, machine profiles and G-code always store millimetres.
 - **Keyboard shortcuts** for every tool (V select, N nodes, B draw path, H pan, R rectangle, E ellipse, S shapes, T text, M measure, O outline) and the usual commands. Press **?** for the full list.
-- **Preview** every burn and travel move, scrub through the job, and see a time estimate.
+- **Preview** every burn and travel move, scrub through the job in order or all layers at once, and see a time estimate.
 - **Pricing calculator** beside Preview: how many pieces fit on a sheet (with a layout preview), cost per piece, a suggested retail price (cost × markup, plus fees), profit, and what you earn per hour. Pricing machine profiles (an OMTech K40 Plus to start) and product presets stay in this browser.
 - **Run jobs** with framing (once or looping, laser off or at low power), a visual pre-flight check, homing before and after each job (and after a stopped frame) on machines with limit switches, pause, resume, live speed and power overrides, and a Stop button that is always on screen (Esc works too).
 - **Machine control**: jog pad, homing, set origin, alarm help, an always-visible console of every line sent and received, and a `$$` settings editor with backup and restore.
