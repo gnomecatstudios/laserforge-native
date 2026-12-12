@@ -494,3 +494,33 @@ test('counts the passes of a short last layer after every line is queued', async
   await expect(counter).toContainText(/Pass 2 of 3.*3 of 4 in job/, { timeout: 60_000 });
   await expect(counter).toContainText(/Pass 3 of 3.*4 of 4 in job/, { timeout: 30_000 });
 });
+
+test('the Frame section folds to its heading, leaving Start job, and stays folded', async ({ page }) => {
+  await newProject(page);
+  await connectVirtual(page);
+  const panel = page.getByTestId('frame-panel');
+  const toggle = page.getByTestId('frame-toggle');
+  await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+  await expect(page.getByTestId('frame')).toBeVisible();
+
+  await toggle.click();
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+  await expect(page.getByTestId('frame')).toHaveCount(0);
+  await expect(page.getByTestId('frame-power')).toHaveCount(0);
+  await expect(page.getByTestId('frame-repeat')).toHaveCount(0);
+  // The heading line keeps the laser status; Start job and Stop stay put.
+  await expect(panel).toContainText('Laser stays off');
+  await expect(page.getByTestId('start-job')).toBeVisible();
+  await expect(page.getByTestId('stop')).toBeVisible();
+
+  // The choice is remembered.
+  await page.reload();
+  const start = page.getByTestId('new-project');
+  await start.or(page.getByTestId('workspace')).first().waitFor();
+  if (await start.isVisible()) await start.click();
+  await connectVirtual(page);
+  await expect(page.getByTestId('frame-toggle')).toHaveAttribute('aria-expanded', 'false');
+  await expect(page.getByTestId('frame')).toHaveCount(0);
+  await page.getByTestId('frame-toggle').click();
+  await expect(page.getByTestId('frame')).toBeVisible();
+});

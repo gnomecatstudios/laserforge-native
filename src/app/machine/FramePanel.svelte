@@ -2,6 +2,7 @@
   import Scan from '@lucide/svelte/icons/scan';
   import Repeat from '@lucide/svelte/icons/repeat';
   import CircleStop from '@lucide/svelte/icons/circle-stop';
+  import ChevronRight from '@lucide/svelte/icons/chevron-right';
   import NumberField from '$lib/ui/NumberField.svelte';
   import SpeedField from '../lib/SpeedField.svelte';
   import { confirm } from '$lib/ui/confirm.svelte';
@@ -20,6 +21,30 @@
   const looping = $derived(machine.framing && machine.frameLoop);
   /** The frame's settings are read when it is planned, before homing, so both lock them. */
   const locked = $derived(machine.framing || machine.frameStarting);
+
+  /**
+   * Folds to its header line, like the console, so Start job sits higher on short screens. The
+   * choice is kept between visits; open until folded.
+   */
+  const OPEN_KEY = 'openlaser.frame.open';
+  let open = $state(readOpen());
+
+  function readOpen(): boolean {
+    try {
+      return localStorage.getItem(OPEN_KEY) !== '0';
+    } catch {
+      return true;
+    }
+  }
+
+  function toggle() {
+    open = !open;
+    try {
+      localStorage.setItem(OPEN_KEY, open ? '1' : '0');
+    } catch {
+      // Storage unavailable: the choice holds for this visit.
+    }
+  }
 
   async function setPower(value: number, live: boolean) {
     if (live) return;
@@ -41,9 +66,19 @@
   }
 </script>
 
-<section class="frame" aria-label="Frame" data-testid="frame-panel">
+<section class="frame" class:folded={!open} aria-label="Frame" data-testid="frame-panel">
   <div class="head">
-    <h3>Frame</h3>
+    <h3>
+      <button
+        type="button"
+        class="toggle"
+        aria-expanded={open}
+        onclick={toggle}
+        data-testid="frame-toggle"
+      >
+        <ChevronRight size={15} class="chevron" />Frame
+      </button>
+    </h3>
     {#if machine.autoHoming}
       <span class="status mono" role="status" data-testid="frame-homing">
         <span class="pulse" aria-hidden="true"></span>Homing…
@@ -61,73 +96,78 @@
     {/if}
   </div>
 
-  <div class="fields">
-    <FrameOptionsFields disabled={locked} />
-    <NumberField
-      label="Laser"
-      hint="Low power while framing so the beam shows where the job goes. 0 keeps it off"
-      unit={profile.framePowerPercent > 0 ? '%' : 'off'}
-      decimals={1}
-      step={0.5}
-      min={0}
-      max={MAX_FRAME_POWER_PERCENT}
-      value={profile.framePowerPercent}
-      disabled={locked}
-      presets={[0, 0.5, 1, 2, 3, 5]}
-      presetLabel={(v) => (v === 0 ? 'Off' : `${v}%`)}
-      onchange={(v, live) => void setPower(v, live)}
-      testid="frame-power"
-    />
-    <SpeedField
-      label="Speed"
-      hint="How fast the head traces the job's outline"
-      step={100}
-      min={100}
-      max={60000}
-      value={profile.frameSpeed}
-      disabled={locked}
-      onchange={(v, live) => !live && void profiles.save({ ...profile, frameSpeed: v })}
-      testid="frame-speed"
-    />
-  </div>
+  {#if open}
+    <div class="fields">
+      <FrameOptionsFields disabled={locked} />
+      <NumberField
+        label="Laser"
+        hint="Low power while framing so the beam shows where the job goes. 0 keeps it off"
+        unit={profile.framePowerPercent > 0 ? '%' : 'off'}
+        decimals={1}
+        step={0.5}
+        min={0}
+        max={MAX_FRAME_POWER_PERCENT}
+        value={profile.framePowerPercent}
+        disabled={locked}
+        presets={[0, 0.5, 1, 2, 3, 5]}
+        presetLabel={(v) => (v === 0 ? 'Off' : `${v}%`)}
+        onchange={(v, live) => void setPower(v, live)}
+        testid="frame-power"
+      />
+      <SpeedField
+        label="Speed"
+        hint="How fast the head traces the job's outline"
+        step={100}
+        min={100}
+        max={60000}
+        value={profile.frameSpeed}
+        disabled={locked}
+        onchange={(v, live) => !live && void profiles.save({ ...profile, frameSpeed: v })}
+        testid="frame-speed"
+      />
+    </div>
+  {/if}
 
-  <div class="actions">
-    {#if looping}
+  <!-- Folded, a running loop still offers to end after its pass; Stop below halts it at once. -->
+  {#if open || looping}
+    <div class="actions">
+      {#if looping}
+        <button
+          type="button"
+          class="btn main"
+          onclick={() => machine.stopFramingLoop()}
+          data-testid="frame-stop-loop"
+        >
+          <CircleStop size={15} />Stop after this pass
+        </button>
+      {:else}
+        <button
+          type="button"
+          class="btn main"
+          disabled={busy || machine.framing || machine.frameStarting || machine.autoHoming}
+          onclick={run}
+          data-testid="frame"
+        >
+          <Scan size={15} />{machine.autoHoming
+            ? 'Homing…'
+            : machine.frameRepeat
+              ? 'Frame until stopped'
+              : frameOptions.target === 'selection'
+                ? 'Frame selection'
+                : 'Frame'}
+        </button>
+      {/if}
       <button
         type="button"
-        class="btn main"
-        onclick={() => machine.stopFramingLoop()}
-        data-testid="frame-stop-loop"
+        class="btn repeat"
+        aria-pressed={machine.frameRepeat}
+        aria-label={machine.frameRepeat ? 'Repeat framing: on' : 'Repeat framing until stopped'}
+        disabled={locked}
+        onclick={() => (machine.frameRepeat = !machine.frameRepeat)}
+        data-testid="frame-repeat"><Repeat size={15} /></button
       >
-        <CircleStop size={15} />Stop after this pass
-      </button>
-    {:else}
-      <button
-        type="button"
-        class="btn main"
-        disabled={busy || machine.framing || machine.frameStarting || machine.autoHoming}
-        onclick={run}
-        data-testid="frame"
-      >
-        <Scan size={15} />{machine.autoHoming
-          ? 'Homing…'
-          : machine.frameRepeat
-            ? 'Frame until stopped'
-            : frameOptions.target === 'selection'
-              ? 'Frame selection'
-              : 'Frame'}
-      </button>
-    {/if}
-    <button
-      type="button"
-      class="btn repeat"
-      aria-pressed={machine.frameRepeat}
-      aria-label={machine.frameRepeat ? 'Repeat framing: on' : 'Repeat framing until stopped'}
-      disabled={locked}
-      onclick={() => (machine.frameRepeat = !machine.frameRepeat)}
-      data-testid="frame-repeat"><Repeat size={15} /></button
-    >
-  </div>
+    </div>
+  {/if}
 </section>
 
 <style>
@@ -139,10 +179,15 @@
     border-bottom: 1px solid var(--ol-border);
   }
 
+  /* Folded: the header line alone, with less space under it. */
+  .frame.folded {
+    padding-bottom: 8px;
+  }
+
   .head {
     display: flex;
     justify-content: space-between;
-    align-items: baseline;
+    align-items: center;
     gap: 8px;
   }
 
@@ -150,6 +195,33 @@
     margin: 0;
     font-size: var(--ol-fs-md);
     font-weight: 600;
+  }
+
+  .toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    margin-left: -6px;
+    padding: 2px 6px 2px 4px;
+    border: 0;
+    border-radius: var(--ol-radius-sm);
+    background: none;
+    color: var(--ol-text);
+    font: inherit;
+    cursor: pointer;
+  }
+
+  .toggle:hover {
+    background: var(--ol-surface-2);
+  }
+
+  .toggle :global(.chevron) {
+    color: var(--ol-text-muted);
+    transition: transform 0.15s ease;
+  }
+
+  .toggle[aria-expanded='true'] :global(.chevron) {
+    transform: rotate(90deg);
   }
 
   .hint {
