@@ -22,9 +22,9 @@ import {
   type RealtimeCommand,
   type Transport,
 } from 'libopenlaser/machine';
-import type { LayerStart, MachineLimits } from 'libopenlaser/cam';
+import type { LayerStart, MachineLimits, MoveList } from 'libopenlaser/cam';
 import type { Vec2 } from 'libopenlaser/geometry';
-import type { Id } from 'libopenlaser/project';
+import type { Id, YAxisMapping } from 'libopenlaser/project';
 import { confirm } from '$lib/ui/confirm.svelte';
 import { errorMessage, reportError } from '$lib/ui/errors';
 import { toast } from '$lib/ui/toasts.svelte';
@@ -32,6 +32,7 @@ import { ui } from './ui.svelte';
 import { activeAccessory, setJobSettings } from 'libopenlaser/project';
 import { editor } from './editor.svelte';
 import { boundsKey, jobSummary, type JobSummary } from '../lib/job-summary';
+import { moveAtHead, movesBefore } from '../lib/head-follow';
 import { defaultMachineProfile } from 'libopenlaser/project';
 import { bestGuess, detectPresets, isGenericProfileName, type DetectedPreset } from 'libopenlaser/project';
 import {
@@ -156,6 +157,12 @@ class MachineController {
   jobOffset = $state.raw<Vec2 | null>(null);
   /** Where each layer's lines start in the running job, for the burning-layer highlight. */
   private jobLayerStarts = $state.raw<LayerStart[]>([]);
+  /** The running job's moves, to follow the head along them. Null for frames. */
+  private jobMoves: MoveList | null = null;
+  /** Head Y over move Y (a rotary's scale), or null when the head's Y does not follow the job. */
+  private jobYScale: number | null = 1;
+  /** Where the head stood when the job began, in the moves' frame: GRBL's first move starts there. */
+  private jobStart: Vec2 | null = null;
 
   /** The layer whose lines the controller is working through, while a job runs. */
   get burningLayerId(): Id | null {
@@ -175,6 +182,8 @@ class MachineController {
   private ackedAtStatus: number | null = null;
   /** The furthest line the head has reached in this run, so the estimate never steps back. */
   private burnedHigh = 0;
+  /** The furthest move the head has reached in this run, when the job's moves are known. */
+  private headMove = 0;
 
   /**
    * The line the head is burning now. GRBL acknowledges a line once it is queued, and keeps up to
@@ -182,17 +191,42 @@ class MachineController {
    * The planner count only arrives with status reports while acks arrive between them, so the queue
    * is taken off the acknowledged count of that same report: mixing a fresh ack count with a stale
    * planner count jumped ahead and back on each report, and made the pass counter flicker.
+   *
+   * The queue is counted in moves, one planner block each, so lines that do not move (M5, S
+   * changes) take no room in it. Once every line is acknowledged the count stops while the planner
+   * still holds the last moves, a whole short layer or the last passes of one: without a planner
+   * count (GRBL leaves Bf out of reports by default) the estimate froze there. So the head is also
+   * followed by its reported position along the moves GRBL has taken.
    */
   private get burningLine(): number {
     const p = this.progress;
     const free = this.state.buffer?.plannerFree;
     if (free !== undefined && free > this.plannerSize) this.plannerSize = free;
-    const estimate =
-      free !== undefined && this.ackedAtStatus !== null
-        ? Math.min(p.acked, this.ackedAtStatus) - Math.max(0, this.plannerSize - free)
-        : p.acked - this.plannerSize;
+    const reported = free !== undefined && this.ackedAtStatus !== null;
+    const acked = reported ? Math.min(p.acked, this.ackedAtStatus!) : p.acked;
+    const queued = reported ? Math.max(0, this.plannerSize - free) : this.plannerSize;
+    const moves = this.jobMoves;
+    let estimate: number;
+    if (moves && moves.count > 0) {
+      this.headMove = Math.max(this.headMove, movesBefore(moves, acked) - queued);
+      const head = this.headInMoves();
+      if (head) {
+        const found = moveAtHead(moves, this.headMove, movesBefore(moves, p.acked), head, this.jobStart);
+        if (found >= 0) this.headMove = found;
+      }
+      estimate = this.headMove < moves.count ? moves.line[this.headMove] : p.acked;
+    } else {
+      estimate = acked - queued;
+    }
     this.burnedHigh = Math.max(this.burnedHigh, estimate);
     return Math.max(0, this.burnedHigh);
+  }
+
+  /** The reported head position in the running job's move coordinates, if they can be compared. */
+  private headInMoves(): Vec2 | null {
+    const head = this.position;
+    if (!head || this.jobYScale === null) return null;
+    return { x: head.x, y: head.y / this.jobYScale };
   }
 
   /**
@@ -661,7 +695,7 @@ class MachineController {
     try {
       do {
         this.framePass++;
-        outcome = await this.run(plan.lines, 'frame', undefined, job.offset);
+        outcome = await this.run(plan.lines, 'frame', { offset: job.offset });
         if (outcome !== 'completed') break;
         // Only a frame of the whole job counts as "framed" in the pre-flight.
         if (plan.wholeJob) this.framedKey = boundsKey(bounds);
@@ -853,13 +887,13 @@ class MachineController {
     // Home first, so the job burns where it shows on the bed even if the head was bumped or
     // lost steps. Only after the safety check: the head moves once the user has confirmed.
     if (autoHome && !(await this.autoHome())) return;
-    const outcome = await this.run(
-      job.lines,
-      'job',
-      job.stats?.estimatedSeconds,
-      job.offset,
-      job.layerStarts,
-    );
+    const outcome = await this.run(job.lines, 'job', {
+      estimatedSeconds: job.stats?.estimatedSeconds,
+      offset: job.offset,
+      layerStarts: job.layerStarts,
+      moves: job.moves,
+      yAxis: job.yAxis,
+    });
     // Home again once the job has finished, ready for the next. Not after Stop or a failure:
     // the head stays where it stopped so the user can see why.
     if (autoHome && outcome === 'completed' && this.connected) await this.autoHome();
@@ -868,16 +902,27 @@ class MachineController {
   private async run(
     lines: string[],
     kind: 'job' | 'frame',
-    estimatedSeconds?: number,
-    offset?: Vec2,
-    layerStarts: LayerStart[] = [],
+    job: {
+      estimatedSeconds?: number;
+      offset?: Vec2;
+      layerStarts?: LayerStart[];
+      /** The job's moves in line order, to follow the head along them. */
+      moves?: MoveList;
+      yAxis?: YAxisMapping | null;
+    } = {},
   ): Promise<JobOutcome | null> {
     const runner = this.runner;
     if (!runner) return null;
+    const { estimatedSeconds, offset, layerStarts = [], moves, yAxis } = job;
     this.jobOffset = offset ?? null;
     this.jobLayerStarts = layerStarts;
+    this.jobMoves = moves ?? null;
+    // An A-axis rotary turns the work instead of moving Y, so the reported Y says nothing.
+    this.jobYScale = yAxis?.letter === 'A' ? null : yAxis?.scale || 1;
+    this.jobStart = moves ? this.headInMoves() : null;
     this.ackedAtStatus = null;
     this.burnedHigh = 0;
+    this.headMove = 0;
     if (kind === 'job') await this.wakeLock.acquire();
     try {
       const outcome = await runner.run(lines, {
@@ -893,6 +938,7 @@ class MachineController {
     } finally {
       this.jobOffset = null;
       this.jobLayerStarts = [];
+      this.jobMoves = null;
       await this.wakeLock.release();
     }
   }

@@ -463,3 +463,34 @@ test('counts the passes of a multi-pass job as it runs', async ({ page }) => {
   await page.screenshot({ path: 'test-results/pass-counter.png' });
   await page.getByTestId('stop').click();
 });
+
+test('counts the passes of a short last layer after every line is queued', async ({ page }) => {
+  // The virtual machine burns in real time: about 25 s for the circle and three passes of the square.
+  test.setTimeout(120_000);
+  await newProject(page);
+  await page.getByTestId('tool-ellipse').click();
+  await dragOnCanvas(page, [0.3, 0.3], [0.4, 0.4]);
+  await page.getByTestId('new-layer').click();
+  await page.getByRole('menuitem', { name: 'Line layer' }).click();
+  await page.getByTestId('tool-rect').click();
+  await dragOnCanvas(page, [0.5, 0.5], [0.55, 0.55]);
+  const rows = page.getByTestId('layer-row');
+  await expect(rows.nth(1)).toContainText('Rectangle');
+  await rows.nth(1).click();
+  // A square's pass is 4 lines, so all three sit inside GRBL's 15-block planner at the end of the
+  // job: every line is acknowledged before they burn, and the virtual machine sends no Bf.
+  const passes = page.getByTestId('layer-passes');
+  await passes.fill('3');
+  await passes.press('Enter');
+  await expect(rows.nth(1)).toContainText('×3');
+  await connectVirtual(page);
+
+  await startJob(page);
+  const dialog = page.getByTestId('safety-dialog');
+  await dialog.getByTestId('safety-check').click();
+  await page.getByTestId('safety-confirm').click();
+  const counter = page.getByTestId('pass-counter');
+  await expect(counter).toContainText('1 of 4 in job');
+  await expect(counter).toContainText(/Pass 2 of 3.*3 of 4 in job/, { timeout: 60_000 });
+  await expect(counter).toContainText(/Pass 3 of 3.*4 of 4 in job/, { timeout: 30_000 });
+});
